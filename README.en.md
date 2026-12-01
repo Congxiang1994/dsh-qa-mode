@@ -17,6 +17,14 @@
   <a href="README.md">简体中文</a> · <strong>English</strong>
 </p>
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Congxiang1994/dsh-qa-mode/main/docs/images/qa-mode-picker.png" alt="Pick 「问答模式」 in the mode dropdown" width="820">
+</p>
+
+<p align="center">
+  <sub>The second entry in the mode dropdown is the Q&amp;A mode — pick it, ask, move on; your code stays untouched.</sub>
+</p>
+
 ---
 
 ## 🤔 What is this

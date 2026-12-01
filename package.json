@@ -35,6 +35,7 @@
     "README.md",
     "README.en.md",
     "docs/*.md",
+    "docs/images/*.png",
     "LICENSE",
     "scripts/validate.mjs",
     "scripts/verify-session.mjs",

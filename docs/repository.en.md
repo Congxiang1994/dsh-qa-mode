@@ -18,7 +18,9 @@ dsh-qa-mode/
 │   ├── technical.md / technical.en.md         # technical design
 │   ├── release.md / release.en.md             # releasing
 │   ├── development.md / development.en.md     # development
-│   └── repository.md / repository.en.md       # this document
+│   ├── repository.md / repository.en.md       # this document
+│   └── images/
+│       └── qa-mode-picker.png                 # main README screenshot (Q&A mode in the picker)
 ├── scripts/
 │   ├── validate.mjs          # manifest + patch + locale + icon + doc references + verbatim prompt
 │   ├── verify-session.mjs    # behavioural check against a real session log

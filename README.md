@@ -17,6 +17,14 @@
   <strong>简体中文</strong> · <a href="README.en.md">English</a>
 </p>
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Congxiang1994/dsh-qa-mode/main/docs/images/qa-mode-picker.png" alt="在模式下拉里选择「问答模式」" width="820">
+</p>
+
+<p align="center">
+  <sub>模式下拉里的第二格就是「问答模式」——选它，问完就走，不碰你的代码。</sub>
+</p>
+
 ---
 
 ## 🤔 这是什么

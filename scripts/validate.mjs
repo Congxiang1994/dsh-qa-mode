@@ -123,6 +123,23 @@ for (const [file, other] of [['README.md', 'README.en.md'], ['README.en.md', 'RE
   check(text.length > 1000, `${file} looks too short to be the main README`)
 }
 
+/* The main READMEs open with a screenshot of the mode picker. Both render on
+   npm, GitHub and the marketplaces from an absolute raw.githubusercontent URL,
+   because npm resolves relative image paths against the package page rather
+   than the repo. A renamed file or a switch back to a relative path would show
+   a broken image on every listing, so pin the file and the URL form. */
+const shotPath = 'docs/images/qa-mode-picker.png'
+const shot = statSync(join(root, shotPath), { throwIfNoEntry: false })
+check(shot?.isFile() === true, `${shotPath} must exist (it is the README screenshot)`)
+if (shot?.isFile() === true) check(shot.size < 1_000_000, `${shotPath} must stay under 1 MB`)
+const shotUrl = `https://raw.githubusercontent.com/Congxiang1994/dsh-qa-mode/main/${shotPath}`
+for (const file of ['README.md', 'README.en.md']) {
+  const path = join(root, file)
+  if (statSync(path, { throwIfNoEntry: false })?.isFile() !== true) continue
+  check(readFileSync(path, 'utf8').includes(`src="${shotUrl}"`),
+    `${file} must show the screenshot from the absolute URL ${shotUrl} (relative paths break on npm)`)
+}
+
 /* The details now live in paired topic docs. A missing file or a missing
    language twin is a broken navigation link from the main README, so check all
    ten explicitly rather than trusting the links to resolve. */

@@ -18,7 +18,9 @@ dsh-qa-mode/
 │   ├── technical.md / technical.en.md         # 技术实现
 │   ├── release.md / release.en.md             # 发布方式
 │   ├── development.md / development.en.md     # 开发方式
-│   └── repository.md / repository.en.md       # 本文
+│   ├── repository.md / repository.en.md       # 本文
+│   └── images/
+│       └── qa-mode-picker.png                 # 主 README 顶部截图（模式下拉里的「问答模式」）
 ├── scripts/
 │   ├── validate.mjs          # 校验 manifest + patch + locale + icon + 文档引用 + 提示词原文
 │   ├── verify-session.mjs    # 行为校验：读真实会话日志，验证工具集与提示词预算
