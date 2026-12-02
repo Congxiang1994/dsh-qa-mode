@@ -30,6 +30,11 @@ docs are measured rather than remembered.
   before validating, so a failing check left a modified `package.json` that the
   script's own clean-tree gate then rejected on the next run. Validation now runs
   first, and a post-bump failure rolls the version file back.
+- **A successful publish could report itself as failed.** `release.sh` polled
+  the per-version endpoint and then read `dist-tags.latest` once, with no window
+  for the packument to catch up. v1.1.0 itself hit this: it published fine and
+  the script still exited with "registry latest is 1.0.11, expected 1.1.0".
+  Both conditions are now polled together for up to 180 s.
 - **An unreachable index read as a lagging one.** `release.sh` swallowed the
   index checker's exit code entirely. It now distinguishes "unreachable, state
   unproven" (non-zero) from "not yet listed" (a note).

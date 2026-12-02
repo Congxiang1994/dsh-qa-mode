@@ -90,16 +90,27 @@ npm_run publish \
   --access public
 
 # --- 4. prove it is live ---------------------------------------------------
-# A "+ pkg@x" line from npm does not mean the version is downloadable; the
-# registry can hold it back briefly. Poll the registry itself.
+# A "+ pkg@x" line from npm does not mean the version is downloadable, and a
+# downloadable version does not mean `dist-tags.latest` points at it yet: the
+# per-version document appears first and the packument's dist-tags follow.
+#
+# Polling them in two separate steps is what made v1.1.0 report a failure on a
+# release that had in fact succeeded: the version endpoint answered 200, the
+# next request for dist-tags still said 1.0.11, and the check failed on a race
+# rather than on a problem. Both conditions are polled together here.
+latest_of_packument() {
+  curl -fsS --max-time 20 "${registry}${pkg}" 2>/dev/null \
+    | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s)["dist-tags"].latest??"")}catch{console.log("")}})'
+}
 i=0
-until curl -fsS --max-time 20 "${registry}${pkg}/${next}" >/dev/null 2>&1; do
+live=""
+until [ "${live}" = "${next}" ] \
+  && curl -fsS --max-time 20 "${registry}${pkg}/${next}" >/dev/null 2>&1; do
   i=$((i + 1))
-  [ "${i}" -le 30 ] || fail "${pkg}@${next} still not on the registry after 150s"
+  [ "${i}" -le 36 ] || fail "${pkg}@${next} is not provable after 180s (dist-tags.latest=${live:-unreadable}); if the publish itself succeeded this is registry propagation lag, rerun the index check rather than re-publishing"
   sleep 5
+  live=$(latest_of_packument)
 done
-live=$(curl -fsS --max-time 20 "${registry}${pkg}" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s);console.log(d["dist-tags"].latest)})')
-[ "${live}" = "${next}" ] || fail "registry latest is ${live}, expected ${next}"
 echo "release: npm latest = ${live}"
 
 # --- 5. sync the China mirror ---------------------------------------------
