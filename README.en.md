@@ -1,84 +1,120 @@
-<h1 align="center">dsh-qa-mode</h1>
+<div align="center">
 
-<p align="center">
-  <strong>Ask a question, get an answer, don't touch the code.</strong><br>
-  A fifth mode for DeepSeek Harness: fewer tools, a shorter context, faster answers.
-</p>
+# dsh-qa-mode
 
-<p align="center">
-  <a href="https://github.com/Congxiang1994/dsh-qa-mode"><img src="https://img.shields.io/badge/dsh-%3E%3D0.2.2--rc.3%20%3C0.4.0--0-4D6BFE?style=flat-square" alt="dsh"></a>
-  <a href="https://www.npmjs.com/package/dsh-qa-mode"><img src="https://img.shields.io/npm/v/dsh-qa-mode?style=flat-square" alt="npm"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-378ADD?style=flat-square" alt="license"></a>
-  <a href="https://github.com/Congxiang1994/dsh-qa-mode/actions/workflows/checks.yml"><img src="https://img.shields.io/github/actions/workflow/status/Congxiang1994/dsh-qa-mode/checks.yml?style=flat-square" alt="checks"></a>
-  <a href="https://github.com/Congxiang1994/dsh-qa-mode"><img src="https://img.shields.io/github/stars/Congxiang1994/dsh-qa-mode?style=flat-square&color=FBBD16" alt="stars"></a>
-</p>
+**Ask, get an answer, leave. Your code stays untouched.**
 
-<p align="center">
-  <a href="README.md">简体中文</a> · <strong>English</strong>
-</p>
+A fifth mode for DeepSeek Harness: keep web search and read-only files,
+drop the whole development toolchain from the context.
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/Congxiang1994/dsh-qa-mode/main/docs/images/qa-mode-picker.png" alt="Pick 「问答模式」 in the mode dropdown" width="820">
-</p>
+<br>
 
-<p align="center">
-  <sub>The second entry in the mode dropdown is the Q&amp;A mode — pick it, ask, move on; your code stays untouched.</sub>
-</p>
+<a href="https://www.npmjs.com/package/dsh-qa-mode"><img src="https://img.shields.io/npm/v/dsh-qa-mode?style=flat-square&color=4D6BFE&labelColor=0B0F17" alt="npm"></a>
+<a href="https://github.com/Congxiang1994/dsh-qa-mode/actions/workflows/checks.yml"><img src="https://img.shields.io/github/actions/workflow/status/Congxiang1994/dsh-qa-mode/checks.yml?style=flat-square&color=4D6BFE&labelColor=0B0F17" alt="checks"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4D6BFE?style=flat-square&labelColor=0B0F17" alt="license"></a>
+<a href="https://github.com/Congxiang1994/dsh-qa-mode"><img src="https://img.shields.io/github/stars/Congxiang1994/dsh-qa-mode?style=flat-square&color=FBBD16&labelColor=0B0F17" alt="stars"></a>
 
----
+<strong>English</strong> · <a href="README.md">简体中文</a>
 
-## 🤔 What is this
+<br>
 
-Sometimes you just want to **ask a question** — look something up, verify a fact, understand a concept — and you don't need the AI to edit code, run commands, or spin up subagents. In the default mode, though, all those development tools sit in the context anyway, making every request heavier and slower.
+<img src="https://raw.githubusercontent.com/Congxiang1994/dsh-qa-mode/main/docs/images/mode-picker.png" alt="Q&A mode selected in the second entry of the mode picker" width="880">
 
-`dsh-qa-mode` adds a **Q&A mode** to DeepSeek Harness: it strips out the development tools and keeps only **web search, page fetching, and read-only file access**, so the AI focuses on answering. Pick it in the mode picker, ask your question, and move on — your code stays untouched.
+<sub>The second entry of the mode picker. Left: the real five modes. Right: what Q&A mode mounts and what it leaves out.</sub>
 
-<details>
-<summary><strong>📌 In one line &amp; key numbers</strong> (expand for the technical summary and docs index)</summary>
+</div>
 
-> **In one line**: a Q&A mode for DSH — only web search, fetch and read-only file tools. The request drops from **44 tools / 39.7 KB of schemas** to **17 tools / 11.2 KB**, and the system prompt from **8286 to 653 characters**. Switch with one click in the mode picker; ask, then move on. Every figure comes from `npm run measure` against a real session.
->
-> Want to dig deeper? Design trade-offs, implementation details and engineering workflows are split by topic — read what you need:
->
-> | Want to know | Document |
-> |---|---|
-> | What the mode looks like, the rows it mounts, where search comes from, the prompt, limitations | [Architecture](docs/architecture.en.md) |
-> | How request size is cut, how concurrency works, how to trim search tools further | [Technical design](docs/technical.en.md) |
-> | One-command release, the five indexes, syncing this machine afterwards | [Releasing](docs/release.en.md) |
-> | Validation, behavioural checks, development commands | [Development](docs/development.en.md) |
-> | Directory tree and what each file does | [Repository layout](docs/repository.en.md) |
+## The problem
 
-</details>
+Sometimes you just want to ask a question — look something up, check a fact,
+understand a concept. But in Standard mode, the terminal, file writes, subagents,
+workflows, skills, Office, todo, schedules — the schemas for forty-odd tools,
+plus a system prompt about how to write code and deliver files — go out with
+every single request.
 
-## ⚡ Highlights
+You pay for a toolchain you never use, on every question.
 
-| Highlight | What it does | Measured effect |
-|---|---|---|
-| **Fewer tools** | Search, fetch and read-only files only; no shell, file writes, subagents, workflows or skills | Tool count **44 → 17** (8 with the nine free-search tools off; that is the floor, since the host registers 4 more this plugin cannot exclude) |
-| **A shorter context** | A complete Q&A persona replaces the coding-agent prompt; search/fetch bounds and output pruning | Schemas **39.7 KB → 11.2 KB** (down to 4.3 KB with the extra tools off), prompt **8286 → 653** chars — saved again on every turn |
-| **Faster answers** | The persona tells the model to launch independent searches in one reply; one call can carry several queries | Total wait tracks the slowest leg, not their sum; fewer rounds, less tool hesitation |
-| **Fast mode switching** | Slots into the picker at `order: 1.5` — second place, between Standard and PTC — without renumbering any built-in preset | Just pick 「问答模式」 in the dropdown; no config or code changes |
-| **Zero runtime code** | Pure declarative bundle: one preset row inserted into the Loader, no `index.js` | Install and go; no extra dependencies or runtime overhead |
-| **No search quota spent** | Declares no provider; search uses whichever service the host profile composes | With `dsh-free-search` installed, its keyless engines answer — no DeepSeek search quota |
+## What it does
 
-In short: **fewer tools → shorter context → faster answers → smoother switching**, and your code stays untouched.
+**Q&A mode** is the fifth mode in DSH, sitting between Standard and PTC. Pick it
+and a single declaration in `cordis.patch.yml` swaps the preset: search, fetch and
+read-only files stay; everything else is never mounted.
 
-## 🚀 Quick start
+<div align="center">
+<img src="https://raw.githubusercontent.com/Congxiang1994/dsh-qa-mode/main/docs/images/request-anatomy.png" alt="Request size in Standard mode versus Q&A mode" width="880">
+<sub>The same question, as each mode actually sends it. Every kilobyte saved is saved again on every turn.</sub>
+</div>
+
+Turn off the search tools you do not use and it drops to 8 tools / 4.26 KB — that
+is the floor, since the host registers four more that a preset cannot exclude.
+
+The figures come from `npm run measure` reading a real session. They change with
+the profile, which is exactly why they are measured rather than remembered.
+
+## Why it is faster
+
+Not a smaller model — a shorter request, plus three concrete things:
+
+- **Fewer tools** — seventeen: nine of them search tools registered by
+  `dsh-free-search`, and only four declared by this bundle itself.
+- **A shorter persona** — the system prompt is replaced wholesale
+  (`complete: true`) rather than inheriting the coding agent's deliverable
+  guidance, file-reference rules, checkout path and GUI URL.
+- **Concurrent search** — the persona tells the model to put independent searches
+  in one reply, and one call can carry several queries. Total wait tracks the
+  slowest leg, not their sum.
+
+## Install
 
 ```sh
 dsh plugin --profile <your-profile> add dsh-qa-mode
 ```
 
-Open a **new** session and pick 「问答模式」 in the mode picker.
+Open a **new** session and pick **问答模式** — the second entry in the mode
+picker.
 
-> Sessions that are already open do not switch — a session's plugin composition is fixed when it starts. Remove with `dsh plugin --profile <your-profile> remove dsh-qa-mode`.
+> A session's plugin composition is fixed when it starts, so already-open
+> sessions do not switch. Remove with
+> `dsh plugin --profile <your-profile> remove dsh-qa-mode`
 
-## ⭐ Find it useful? Give it a star
+## Where search comes from
 
-If this plugin saved you context and a few search rounds, drop a star on the **[GitHub repo](https://github.com/Congxiang1994/dsh-qa-mode)** — it helps more DSH users discover the project and keeps me motivated to maintain it.
+This bundle **declares no search provider**. `web_search` and `web_fetch` are
+assembled by the host, and the service behind them is whatever your profile
+composes:
 
-[Star on GitHub ⭐](https://github.com/Congxiang1994/dsh-qa-mode)
+| Your profile | Result |
+|---|---|
+| [`dsh-free-search`](https://github.com/DDDMUC/dsh-free-search) installed | its keyless engines answer — **no DeepSeek search quota spent** |
+| A DeepSeek account or `DEEPSEEK_API_KEY` | DSH's own DeepSeek search provider |
+| Neither | `web_search` is not offered for that step; the mode still works from the model's own knowledge |
+
+Pinning a provider id would dangle the moment the plugin owning it is disabled,
+and every search would fail with `configured web provider is not registered`.
+That is why this is deliberately left open.
+
+## Limits
+
+- **It cannot change files.** No writes, edits, terminal, subagents or workflows.
+  Switch back to Standard mode for that.
+- **It does not read AGENTS.md.** Omitted on purpose, saving a few thousand
+  characters per request.
+- **The mode name does not follow the UI language.** `问答模式` is a plain string
+  carried by the preset and reads the same under an English UI.
+- **The stats strip is the host's.** The turn count, token total and context ring
+  under the composer are rendered by DSH itself, not by this mode; a new session
+  shows none of them until its first request completes.
+
+## Documentation
+
+| | |
+|---|---|
+| [Architecture](docs/architecture.en.md) | what is mounted, what is not, the prompt, where search comes from |
+| [Technical design](docs/technical.en.md) | how request size comes down, the concurrency boundary, going further |
+| [Development](docs/development.en.md) | three layers of validation, how the numbers are measured, injected self-tests |
+| [Releasing](docs/release.en.md) | one-command release, the five indexes, local sync |
+| [Repository layout](docs/repository.en.md) | directory tree and file roles |
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) · maintained by [Congxiang1994](https://github.com/Congxiang1994)

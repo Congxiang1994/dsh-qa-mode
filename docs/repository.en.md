@@ -20,7 +20,8 @@ dsh-qa-mode/
 │   ├── development.md / development.en.md     # development
 │   ├── repository.md / repository.en.md       # this document
 │   └── images/
-│       └── qa-mode-picker.png                 # main README screenshot (Q&A mode in the picker)
+│       ├── mode-picker.svg / .png             # README hero: Q&A mode in the picker
+│       └── request-anatomy.svg / .png         # second README figure: request size, both modes
 ├── scripts/                  # repository-only; never published to npm (see below)
 │   ├── validate.mjs          # manifest + patch + locale + icon + files/engines + doc references + verbatim prompt
 │   ├── verify-session.mjs    # behavioural check against a real session log
@@ -40,6 +41,8 @@ dsh-qa-mode/
 **`package.json`**: `dsh.bundle.patch` points at `cordis.patch.yml` — what makes it an installable bundle. `engines.dsh` bounds the DSH version range; `files` decides what ships to npm (both main READMEs and `docs/` are included).
 
 **`cordis.patch.yml`**: the entire "runtime logic" is one insert row — `@deepseek-ai/dsh-agent-preset` into the Loader. **No `index.js`, no runtime code, no runtime dependencies.** Every tool constraint, the prompt, and the search/fetch bounds live in that one declaration.
+
+**`docs/images/`**: both README figures have an `.svg` source and a rendered `.png`. The READMEs reference the PNG (marketplaces do not reliably inline SVG); edit the SVG and re-export the PNG with headless Chrome. validate checks all four files exist and that the READMEs use absolute raw URLs.
 
 **`docs/`**: the main README deliberately keeps only highlights and navigation; architecture, technical, release, development and repository details are split into paired Chinese/English documents. validate checks verbatim prompt consistency across them so the split cannot drift.
 

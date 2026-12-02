@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="500" viewBox="0 0 900 500" role="img" aria-labelledby="title desc">
+  <title id="title">模式下拉里的「问答模式」</title>
+  <desc id="desc">DeepSeek Harness 的模式下拉列出标准、问答、PTC、极简、创造五个模式；问答模式排在第二格且被选中。右侧列出它挂载与不挂载的能力。</desc>
+
+  <style>
+    /* One family for every label; the CJK face first so the mixed
+       Chinese/Latin lines keep a consistent baseline. */
+    .n, .d, .k, .m { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; }
+  </style>
+
+  <defs>
+    <linearGradient id="sel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4D6BFE" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#4D6BFE" stop-opacity="0.07"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="900" height="500" fill="#0B0F17"/>
+
+  <!-- ================= dropdown ================= -->
+  <rect x="44" y="32" width="404" height="444" rx="14" fill="#131926" stroke="#232C3D" stroke-width="1"/>
+
+  <!-- standard -->
+  <text x="70" y="68" class="n" font-size="15" font-weight="600" fill="#8D99AB">标准模式</text>
+  <text x="70" y="90" class="d" font-size="11.5" fill="#4E5A6B">处理代码、文件和资料，适合大多数任务</text>
+  <text x="70" y="106" class="d" font-size="11.5" fill="#4E5A6B">Agent 会按需使用检索、编辑和终端等工具。</text>
+
+  <!-- qa, selected -->
+  <rect x="56" y="122" width="380" height="88" rx="10" fill="url(#sel)" stroke="#4D6BFE" stroke-opacity="0.5" stroke-width="1"/>
+  <rect x="56" y="122" width="3" height="88" rx="1.5" fill="#4D6BFE"/>
+  <text x="70" y="146" class="n" font-size="15" font-weight="600" fill="#EAF1FB">问答模式</text>
+  <text x="70" y="168" class="d" font-size="11.5" fill="#9AABC2">联网检索问答：一次并发检索多个来源，</text>
+  <text x="70" y="184" class="d" font-size="11.5" fill="#9AABC2">结论先行、少工具少轮次。</text>
+  <path d="M404 162 l5 5 l9 -10" fill="none" stroke="#4D6BFE" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- ptc -->
+  <text x="70" y="240" class="n" font-size="15" font-weight="600" fill="#8D99AB">PTC 模式</text>
+  <text x="70" y="262" class="d" font-size="11.5" fill="#4E5A6B">包含标准模式的全部能力，更适合批量调用</text>
+  <text x="70" y="278" class="d" font-size="11.5" fill="#4E5A6B">工具，并对结果进行筛选、整理、去重、</text>
+  <text x="70" y="294" class="d" font-size="11.5" fill="#4E5A6B">统计或汇总的任务。</text>
+
+  <!-- minimal -->
+  <text x="70" y="330" class="n" font-size="15" font-weight="600" fill="#8D99AB">极简模式</text>
+  <text x="70" y="352" class="d" font-size="11.5" fill="#4E5A6B">Agent 使用终端和图片读取工具，并支持</text>
+  <text x="70" y="368" class="d" font-size="11.5" fill="#4E5A6B">上下文压缩，适合测试和对比其基础表现。</text>
+
+  <!-- creator -->
+  <text x="70" y="410" class="n" font-size="15" font-weight="600" fill="#8D99AB">创造模式</text>
+  <text x="70" y="432" class="d" font-size="11.5" fill="#4E5A6B">用对话定制 DSH：让 Agent 编写插件，添加新功能</text>
+  <text x="70" y="448" class="d" font-size="11.5" fill="#4E5A6B">或界面；也能组合工具和提示词，创建自己的模式。</text>
+
+  <!-- ================= right column ================= -->
+  <text x="504" y="62" class="k" font-size="11.5" font-weight="600" fill="#5C6B80" letter-spacing="0.9">问答模式挂载</text>
+
+  <circle cx="509" cy="94" r="3.5" fill="#4D6BFE"/>
+  <text x="526" y="99" class="m" font-size="13" fill="#C3CEDC">web_search</text>
+  <text x="632" y="99" class="m" font-size="12" fill="#5C6B80">联网检索</text>
+
+  <circle cx="509" cy="124" r="3.5" fill="#4D6BFE"/>
+  <text x="526" y="129" class="m" font-size="13" fill="#C3CEDC">web_fetch</text>
+  <text x="632" y="129" class="m" font-size="12" fill="#5C6B80">网页抓取</text>
+
+  <circle cx="509" cy="154" r="3.5" fill="#4D6BFE"/>
+  <text x="526" y="159" class="m" font-size="13" fill="#C3CEDC">read · read_image</text>
+  <text x="690" y="159" class="m" font-size="12" fill="#5C6B80">只读文件</text>
+
+  <line x1="504" y1="188" x2="856" y2="188" stroke="#1C2430" stroke-width="1"/>
+
+  <text x="504" y="216" class="k" font-size="11.5" font-weight="600" fill="#5C6B80" letter-spacing="0.9">不挂载</text>
+  <text x="504" y="242" class="m" font-size="13" fill="#435061">bash · write · edit · glob · grep · subagent</text>
+  <text x="504" y="264" class="m" font-size="13" fill="#435061">workflow · skill · office · todo · goal</text>
+  <text x="504" y="286" class="m" font-size="13" fill="#435061">schedule · plan mode · AGENTS.md 加载</text>
+
+  <line x1="504" y1="316" x2="856" y2="316" stroke="#1C2430" stroke-width="1"/>
+
+  <text x="504" y="346" class="m" font-size="13" fill="#8B9BFF">44 → 17 个工具</text>
+  <text x="504" y="372" class="m" font-size="13" fill="#8B9BFF">schema −72%</text>
+  <text x="504" y="398" class="m" font-size="13" fill="#8B9BFF">系统提示词 −92%</text>
+</svg>

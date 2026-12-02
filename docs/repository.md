@@ -20,7 +20,8 @@ dsh-qa-mode/
 │   ├── development.md / development.en.md     # 开发方式
 │   ├── repository.md / repository.en.md       # 本文
 │   └── images/
-│       └── qa-mode-picker.png                 # 主 README 顶部截图（模式下拉里的「问答模式」）
+│       ├── mode-picker.svg / .png             # 主 README 首图：模式下拉里的「问答模式」
+│       └── request-anatomy.svg / .png         # 主 README 第二图：两种模式的请求体积对比
 ├── scripts/                  # 全部只在本仓库内跑，不进 npm 包（见下）
 │   ├── validate.mjs          # 校验 manifest + patch + locale + icon + files/engines + 文档引用 + 提示词原文
 │   ├── verify-session.mjs    # 行为校验：读真实会话日志，验证工具集、提示词与请求预算
@@ -40,6 +41,8 @@ dsh-qa-mode/
 **`package.json`**：`dsh.bundle.patch` 指向 `cordis.patch.yml`，这是它成为可安装 bundle 的根本。`engines.dsh` 限定 DSH 版本范围；`files` 决定 npm 包里带哪些文件（主 README 与 docs 都随包发布）。
 
 **`cordis.patch.yml`**：整个插件的全部「运行时逻辑」就是这一个 insert 行——往 Loader 里插入 `@deepseek-ai/dsh-agent-preset`。**没有 `index.js`，没有运行时代码，没有运行时依赖。** 所有工具约束、提示词、检索上限都在这一个声明里。
+
+**`docs/images/`**：主 README 的两张图都有 `.svg` 源文件与渲染好的 `.png`。README 只引用 PNG（各市场对 SVG 的内联支持不一致），改图改 SVG 后用 headless Chrome 重新导出 PNG。validate 会检查四个文件都在、且 README 用的是绝对 raw 地址。
 
 **`docs/`**：主 README 刻意只保留亮点和导航；架构、技术、发布、开发、仓库各自的细节拆成独立文档，中英成对。校验脚本会检查提示词原文在中英文文档里的一致性，避免拆分后漂移。
 

@@ -73,7 +73,7 @@ const REQUIRED_PROMPT_PHRASES = [
  * Request budgets. These are regression guards, not targets.
  *
  * Measured on DSH 0.2.2-rc.5 with dsh-free-search mounted (`npm run measure`):
- * 17 tools / 11.15 KB of schemas / 653 prompt characters. The ceilings sit just
+ * 17 tools / 11.15 KB of schemas / 673 prompt characters. The ceilings sit just
  * above that so host drift has room but a regression cannot hide: the previous
  * pair (14000 bytes / 3000 chars) passed a 17-tool request with 3.4 KB of slack
  * and a prompt 4× the shipped one, which is the failure this preset exists to
@@ -342,7 +342,7 @@ function selfTest() {
   /* Budgets must actually bite. The fixtures above are sized from BUDGETS, so a
      ceiling raised past the real composition would still pass them; assert the
      shipped composition stays under it instead. */
-  const measured = { systemPromptChars: 653, toolSchemaBytes: 11420, toolCount: 17 }
+  const measured = { systemPromptChars: 673, toolSchemaBytes: 11420, toolCount: 17 }
   for (const [field, value] of Object.entries(measured)) {
     if (value > BUDGETS[field]) {
       console.error(`  FAIL  budget ${field} is ${BUDGETS[field]}, below the measured ${value}; it no longer guards anything`)

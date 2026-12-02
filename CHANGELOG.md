@@ -5,6 +5,44 @@ this is a plugin bundle, so the version tracks the declaration and the docs that
 
 ## [Unreleased]
 
+## [1.1.1] — 2026-12-02
+
+The README was rewritten as the project's front door: fewer words, two figures
+that carry the argument, and no hand-drawn annotations.
+
+### Changed
+
+- **Both READMEs rebuilt around two figures.** The hero shows the mode picker
+  (with what Q&A mode mounts and leaves out listed beside it); the second shows
+  request size in both modes as bars. The five-row highlights table, the
+  collapsible "key numbers" block, the emoji section headers and the star-ask
+  section are gone — the figures say it faster.
+- **Structure now answers three questions in order**: what the problem is, what
+  the mode does about it, and why that is faster. Previously it opened with a
+  list of features.
+- **The screenshot no longer has a hand-drawn red box and arrow.** The old
+  `qa-mode-picker.png` was a real capture with a red rectangle drawn across the
+  selected row and an arrow pointing at the composer. Both figures are now
+  vector sources (`docs/images/*.svg`) rendered to PNG, so they match the
+  README's dark palette and can be edited rather than redrawn.
+- **The picker figure quotes the app's real copy** for all five modes, so it
+  shows what a user actually sees instead of a paraphrase.
+- **The persona length changed 653 → 673 characters** after the time-window rule
+  was made conditional in 1.1.0's follow-up; every document, figure and verifier
+  budget now says 673.
+
+### Added
+
+- `docs/images/mode-picker.svg` and `docs/images/request-anatomy.svg`, with their
+  rendered PNGs. validate checks all four exist, that the READMEs reference the
+  PNGs by absolute URL, and that no README links to an SVG source.
+- Captions under both figures, so each reads as a figure rather than a stray
+  screenshot.
+
+### Removed
+
+- `docs/images/qa-mode-picker.png` (the annotated capture).
+
 ## [1.1.0] — 2026-12-02
 
 Correctness and honesty release: the checks now bite, and the numbers in the

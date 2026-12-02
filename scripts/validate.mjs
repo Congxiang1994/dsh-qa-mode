@@ -131,21 +131,39 @@ for (const [file, other] of [['README.md', 'README.en.md'], ['README.en.md', 'RE
   check(text.length > 1000, `${file} looks too short to be the main README`)
 }
 
-/* The main READMEs open with a screenshot of the mode picker. Both render on
-   npm, GitHub and the marketplaces from an absolute raw.githubusercontent URL,
-   because npm resolves relative image paths against the package page rather
-   than the repo. A renamed file or a switch back to a relative path would show
-   a broken image on every listing, so pin the file and the URL form. */
-const shotPath = 'docs/images/qa-mode-picker.png'
-const shot = statSync(join(root, shotPath), { throwIfNoEntry: false })
-check(shot?.isFile() === true, `${shotPath} must exist (it is the README screenshot)`)
-if (shot?.isFile() === true) check(shot.size < 1_000_000, `${shotPath} must stay under 1 MB`)
-const shotUrl = `https://raw.githubusercontent.com/Congxiang1994/dsh-qa-mode/main/${shotPath}`
+/* The main READMEs are image-led: the mode picker and the request-size chart
+   carry the argument that prose cannot. Both render on npm, GitHub and the
+   marketplaces from an absolute raw.githubusercontent URL, because npm resolves
+   relative image paths against the package page rather than the repo. A renamed
+   file or a switch back to a relative path would show a broken image on every
+   listing, so pin the files and the URL form. */
+const figures = [
+  ['docs/images/mode-picker.png', 'the mode picker'],
+  ['docs/images/mode-picker.svg', 'the mode picker source'],
+  ['docs/images/request-anatomy.png', 'the request-size chart'],
+  ['docs/images/request-anatomy.svg', 'the request-size chart source'],
+]
+for (const [figurePath, what] of figures) {
+  const stat = statSync(join(root, figurePath), { throwIfNoEntry: false })
+  check(stat?.isFile() === true, `${figurePath} must exist (${what})`)
+  if (stat?.isFile() === true) check(stat.size < 1_500_000, `${figurePath} must stay under 1.5 MB`)
+}
+
+/** The READMEs must reference a figure by absolute raw.githubusercontent URL. */
+const figureUrl = path => `https://raw.githubusercontent.com/Congxiang1994/dsh-qa-mode/main/${path}`
 for (const file of ['README.md', 'README.en.md']) {
   const path = join(root, file)
   if (statSync(path, { throwIfNoEntry: false })?.isFile() !== true) continue
-  check(readFileSync(path, 'utf8').includes(`src="${shotUrl}"`),
-    `${file} must show the screenshot from the absolute URL ${shotUrl} (relative paths break on npm)`)
+  const text = readFileSync(path, 'utf8')
+  for (const shot of ['docs/images/mode-picker.png', 'docs/images/request-anatomy.png']) {
+    check(text.includes(`src="${figureUrl(shot)}"`),
+      `${file} must show ${shot} from the absolute URL ${figureUrl(shot)} (relative paths break on npm)`)
+  }
+  /* The SVG sources stay in the repo so a figure can be edited rather than
+     redrawn, but they are not rendered by any listing; keep them out of the
+     README bodies so no page links to a vector the renderer may not inline. */
+  check(!text.includes('docs/images/mode-picker.svg') && !text.includes('docs/images/request-anatomy.svg'),
+    `${file} must reference the PNG figures, not their SVG sources`)
 }
 
 /* The details now live in paired topic docs. A missing file or a missing

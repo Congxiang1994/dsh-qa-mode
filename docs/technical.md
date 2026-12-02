@@ -8,7 +8,7 @@
 
 | 措施 | 做了什么 | 效果 |
 |---|---|---|
-| 完整人格 | `persona.complete: true`，不再继承编码 Agent 的交付物指引、文件引用规则、checkout 路径与 GUI URL | 系统提示词 **8286 → 653** 字符（实测） |
+| 完整人格 | `persona.complete: true`，不再继承编码 Agent 的交付物指引、文件引用规则、checkout 路径与 GUI URL | 系统提示词 **8286 → 673** 字符（实测） |
 | 并发检索 | 提示词要求把独立检索放进同一条回复并发发起；`searchMaxQueries: 10` 允许一次调用覆盖多个子事实 | 多个子问题不再逐轮串行，总耗时由最慢的一路决定而非各路相加 |
 | 检索收紧 | 一次检索 8 条、每条摘要 400 字符 | 单次检索输出压到 ~3 K 字符（默认是 10 条 × 800） |
 | 抓取收紧 | `fetchMaxOutputChars: 60000`、`fetchTimeoutMs: 45000` | 单页上限从 ~5 万 token 降到 ~1.5 万，且适配分层抓取的超时 |
@@ -37,9 +37,9 @@ DSH 的工具执行器本来就用滚动池并发执行同一批工具调用（�
 | 场景 | 工具数 | 工具 schema | 系统提示词 |
 |---|---|---|---|
 | 标准模式 | 44 | 39.66 KB | 8286 字符 |
-| 问答模式（装了 `dsh-free-search`，默认） | 17 | 11.15 KB | 653 字符 |
-| 问答模式（关掉全部 9 个免费检索工具） | 8 | 4.26 KB | 653 字符 |
-| 问答模式（只留 `advanced_search`/`research`/`weather`） | 11 | 6.54 KB | 653 字符 |
+| 问答模式（装了 `dsh-free-search`，默认） | 17 | 11.15 KB | 673 字符 |
+| 问答模式（关掉全部 9 个免费检索工具） | 8 | 4.26 KB | 673 字符 |
+| 问答模式（只留 `advanced_search`/`research`/`weather`） | 11 | 6.54 KB | 673 字符 |
 
 17 个的构成：本插件只声明 4 个（`read`、`read_image`、`web_search`、`web_fetch`，合计 1.36 KB）；9 个是 `dsh-free-search` 注册到 Host 层的工具（7.06 KB）；4 个来自宿主（`create_worktree`、`load_workspace_dependencies`、`sidebar_open`、`working_directory`，合计 2.90 KB）。
 

@@ -1,84 +1,104 @@
-<h1 align="center">dsh-qa-mode</h1>
+<div align="center">
 
-<p align="center">
-  <strong>问问题，拿答案，不动代码。</strong><br>
-  DeepSeek Harness 的第五个模式：更少工具、更短上下文、更快的问答。
-</p>
+# dsh-qa-mode
 
-<p align="center">
-  <a href="https://github.com/Congxiang1994/dsh-qa-mode"><img src="https://img.shields.io/badge/dsh-%3E%3D0.2.2--rc.3%20%3C0.4.0--0-4D6BFE?style=flat-square" alt="dsh"></a>
-  <a href="https://www.npmjs.com/package/dsh-qa-mode"><img src="https://img.shields.io/npm/v/dsh-qa-mode?style=flat-square" alt="npm"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-378ADD?style=flat-square" alt="license"></a>
-  <a href="https://github.com/Congxiang1994/dsh-qa-mode/actions/workflows/checks.yml"><img src="https://img.shields.io/github/actions/workflow/status/Congxiang1994/dsh-qa-mode/checks.yml?style=flat-square" alt="checks"></a>
-  <a href="https://github.com/Congxiang1994/dsh-qa-mode"><img src="https://img.shields.io/github/stars/Congxiang1994/dsh-qa-mode?style=flat-square&color=FBBD16" alt="stars"></a>
-</p>
+**问完就走，不碰代码。**
 
-<p align="center">
-  <strong>简体中文</strong> · <a href="README.en.md">English</a>
-</p>
+给 DeepSeek Harness 加一个「问答模式」：只留下联网检索和只读文件，
+把开发用的工具链从上下文里整段拿掉。
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/Congxiang1994/dsh-qa-mode/main/docs/images/qa-mode-picker.png" alt="在模式下拉里选择「问答模式」" width="820">
-</p>
+<br>
 
-<p align="center">
-  <sub>模式下拉里的第二格就是「问答模式」——选它，问完就走，不碰你的代码。</sub>
-</p>
+<a href="https://www.npmjs.com/package/dsh-qa-mode"><img src="https://img.shields.io/npm/v/dsh-qa-mode?style=flat-square&color=4D6BFE&labelColor=0B0F17" alt="npm"></a>
+<a href="https://github.com/Congxiang1994/dsh-qa-mode/actions/workflows/checks.yml"><img src="https://img.shields.io/github/actions/workflow/status/Congxiang1994/dsh-qa-mode/checks.yml?style=flat-square&color=4D6BFE&labelColor=0B0F17" alt="checks"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4D6BFE?style=flat-square&labelColor=0B0F17" alt="license"></a>
+<a href="https://github.com/Congxiang1994/dsh-qa-mode"><img src="https://img.shields.io/github/stars/Congxiang1994/dsh-qa-mode?style=flat-square&color=FBBD16&labelColor=0B0F17" alt="stars"></a>
 
----
+<a href="README.en.md">English</a> · <strong>简体中文</strong>
 
-## 🤔 这是什么
+<br>
 
-你有时候只是想**问个问题**——查个资料、核对一个事实、搞清楚某个概念——并不需要 AI 帮你改代码、跑命令、开一堆子代理。但标准模式下，这些开发用的工具全挂在上下文里，又重又慢。
+<img src="https://raw.githubusercontent.com/Congxiang1994/dsh-qa-mode/main/docs/images/mode-picker.png" alt="问答模式在模式下拉的第二格，被选中" width="880">
 
-`dsh-qa-mode` 给 DeepSeek Harness 加了一个「**问答模式**」：它把开发相关的工具全部拿掉，只留下**联网检索、网页抓取和只读文件**，让 AI 专心回答问题。你在模式下拉里选它，问完就走，全程不碰你的代码。
+<sub>模式下拉的第二格。左边是真实的五个模式，右边是问答模式挂载与不挂载的东西。</sub>
 
-<details>
-<summary><strong>📌 一句话与关键数字</strong>（点开看技术概括与文档索引）</summary>
+</div>
 
-> **一句话**：给 DSH 加一个「问答模式」——只保留联网检索和只读文件工具，把请求从 **44 个工具 / 39.7 KB schema** 压到 **17 个工具 / 11.2 KB**，系统提示词 **8286 → 653 字符**；在模式下拉里一键切换，问完就走。全部数字由 `npm run measure` 读真实会话生成。
->
-> 想深入？设计取舍、实现细节和工程流程按主题拆开，按需阅读：
->
-> | 想了解什么 | 文档 |
-> |---|---|
-> | 模式长什么样、挂了哪些行、检索从哪来、提示词原文、边界 | [架构设计](docs/architecture.md) |
-> | 请求体积怎么压下来的、并发怎么组织、工具怎么再精简 | [技术实现](docs/technical.md) |
-> | 一条命令发版、五个索引源、发完怎么同步本机 | [发布方式](docs/release.md) |
-> | 校验与行为验证、开发命令 | [开发方式](docs/development.md) |
-> | 目录树与各文件职责 | [代码仓架构](docs/repository.md) |
+## 问题
 
-</details>
+你只是想问个问题——查资料、核对事实、搞清楚一个概念。但标准模式下，终端、写文件、
+子代理、工作流、技能、Office、待办、定时任务——四十多个工具的全部 schema，
+连同一整套「怎么写代码、怎么交付文件」的提示词，都跟着每一次请求一起发出去。
 
-## ⚡ 核心亮点
+每问一句，都在为一个你用不到的工具链付钱。
 
-| 亮点 | 做了什么 | 实测效果 |
-|---|---|---|
-| **更少的工具** | 只挂检索、抓取、只读文件；不挂终端、写文件、子代理、工作流、技能 | 工具数 **44 → 17**（关掉 9 个免费检索工具后 8，这是下限：宿主另有 4 个工具无法排除） |
-| **更短的上下文** | 完整问答人格替代编码 Agent 提示词；收紧检索/抓取上限并裁剪超长结果 | schema **39.7 KB → 11.2 KB**（可再降到 4.3 KB），提示词 **8286 → 653** 字符；每轮重复省 |
-| **更快的问答** | 提示词要求独立检索在同一条回复并发发起，一次调用可带多个 query | 总耗时取决于最慢的一路，不再是各路相加；少轮次、少犹豫 |
-| **模式快速切换** | 以 `order: 1.5` 插入模式下拉的第二格（标准与 PTC 之间），不动任何内置预设 | 下拉选「问答模式」即可，无需改配置、无需改代码 |
-| **零运行时代码** | 纯声明式插件，只往 Loader 插一行 preset 声明，没有 `index.js` | 安装即用，无额外依赖、无运行时开销 |
-| **不烧检索额度** | 不声明 provider，检索走宿主 profile 当前选择的服务 | 装了 `dsh-free-search` 就走免 key 引擎，不消耗 DeepSeek 检索额度 |
+## 做法
 
-一句话概括：**工具更少 → 上下文更短 → 问答更快 → 切换更顺手**，全程不碰你的代码。
+**问答模式**是 DSH 的第五个模式，排在标准与 PTC 之间。选中它，`cordis.patch.yml`
+里的一行声明把预设换掉：检索、抓取、只读文件留下，其余全部不挂。
 
-## 🚀 快速开始
+<div align="center">
+<img src="https://raw.githubusercontent.com/Congxiang1994/dsh-qa-mode/main/docs/images/request-anatomy.png" alt="标准模式与问答模式的请求体积对比" width="880">
+<sub>同一句问题，两种模式实际发出去的体积。省下的每 KB 每一轮都再省一次。</sub>
+</div>
+
+关掉用不上的检索工具还能降到 8 个工具 / 4.26 KB——那是下限，宿主另有四个工具无法声明式排除。
+
+数字由 `npm run measure` 读真实会话生成，换一个 profile 就会变，所以它们可复现、不靠记忆。
+
+## 为什么快
+
+不靠更小的模型，靠更短的请求和三件具体的事：
+
+- **更少的工具** — 十七个，其中九个是 `dsh-free-search` 注册的检索工具；本插件自己只声明四个。
+- **更短的人格** — 完整替换系统提示词（`complete: true`），不继承编码 Agent 的交付物指引、
+  文件引用规则、checkout 路径与 GUI URL。
+- **并发检索** — 人格要求把互不依赖的检索放进同一条回复同时发起，一次调用可带多个 query；
+  总耗时取决于最慢的一路，而不是各路相加。
+
+## 安装
 
 ```sh
 dsh plugin --profile <你的 profile> add dsh-qa-mode
 ```
 
-新开一个会话，在模式下拉里选「**问答模式**」。
+新开一个会话，在模式下拉的第二格里选 **问答模式**。
 
-> 已经开着的会话不会热切换——会话的插件组合在创建时就固定了。卸载用 `dsh plugin --profile <你的 profile> remove dsh-qa-mode`。
+> 会话的插件组合在创建时就固定了，已经开着的会话不会热切换。
+> 卸载：`dsh plugin --profile <你的 profile> remove dsh-qa-mode`
 
-## ⭐ 觉得有用？点个 Star
+## 检索走谁
 
-如果这个插件帮你省了上下文、少等了几轮检索，去 **[GitHub 仓库](https://github.com/Congxiang1994/dsh-qa-mode)** 点个 Star 吧——一颗星能让更多 DSH 用户发现它，也让我更有动力继续维护。
+本插件**不声明任何检索 provider**。`web_search` / `web_fetch` 由宿主装配，
+真正执行检索的服务由你的 profile 决定：
 
-[Star on GitHub ⭐](https://github.com/Congxiang1994/dsh-qa-mode)
+| 你的 profile | 结果 |
+|---|---|
+| 装了 [`dsh-free-search`](https://github.com/DDDMUC/dsh-free-search) | 走免 key 引擎，**不消耗 DeepSeek 检索额度** |
+| 有 DeepSeek 账号或 `DEEPSEEK_API_KEY` | 走 DSH 自带的 DeepSeek 检索 |
+| 两者都没有 | 该步不提供 `web_search`，模式仍可用，只靠模型自身知识 |
 
-## 许可证
+写死 provider id 会在提供它的插件被禁用时悬空，所有检索报
+`configured web provider is not registered`——所以这里刻意留空。
 
-[MIT](LICENSE)
+## 边界
+
+- **不能改文件**。写文件、编辑、终端、子代理、工作流都不挂。要改代码请切回标准模式。
+- **不读 AGENTS.md**。刻意不挂，省下每轮几千字符。
+- **模式名不随界面语言变**。`问答模式` 是预设自带的字符串，英文界面下也这么显示。
+- **统计栏是宿主的**。输入框下方的轮次、token、上下文圆环由 DSH 宿主渲染，
+  与本模式无关；新会话在发出第一个请求前它们本来就是空的。
+
+## 文档
+
+| | |
+|---|---|
+| [架构设计](docs/architecture.md) | 挂了什么、没挂什么、提示词原文、检索来源 |
+| [技术实现](docs/technical.md) | 请求体积怎么压下来、并发边界、还能怎么省 |
+| [开发方式](docs/development.md) | 三层校验、数字怎么测量、注入式自检 |
+| [发布方式](docs/release.md) | 一条命令发版、五个索引源、本机同步 |
+| [代码仓架构](docs/repository.md) | 目录树与各文件职责 |
+
+## 许可
+
+[MIT](LICENSE) · 由 [Congxiang1994](https://github.com/Congxiang1994) 维护
