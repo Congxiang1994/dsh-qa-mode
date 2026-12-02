@@ -38,6 +38,18 @@ this?" The npm download count cannot answer that on its own.
   users.
 - CI runs the stats self-test.
 
+### Fixed
+
+- **A successful publish could still be reported as a failed one.** `npm publish`
+  exits non-zero with E409 for a duplicate version, and it does the same when an
+  earlier attempt already staged the tarball — in which case the version really
+  is live and only `dist-tags` trails it. 1.2.0 itself hit this: the publish
+  printed `+ dsh-qa-mode@1.2.0`, a retry answered "Cannot publish over previously
+  staged version", and the release read as failed while the tarball had been
+  downloadable for minutes. The script now treats E409 as "check the registry"
+  rather than "failed", and separates *downloadable but dist-tag lagging* from
+  *not there at all*, because only the second is worth acting on.
+
 ## [1.1.2] — 2026-12-02
 
 - Both READMEs close with one line pointing at the repository's star button.

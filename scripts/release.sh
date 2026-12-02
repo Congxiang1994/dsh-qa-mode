@@ -84,10 +84,32 @@ git tag -a "v${next}" -m "${pkg} v${next}"
 git push origin HEAD --follow-tags
 
 # --- 3. publish ------------------------------------------------------------
-npm_run publish \
+# npm exits non-zero for a duplicate version (E409), which is the one failure
+# that must NOT be retried blindly: the version is taken. But E409 also fires
+# when an earlier attempt already staged the tarball, and in that case the
+# version IS downloadable and only moves on the dist-tag. v1.2.0 hit exactly
+# this: `npm publish` printed "+ dsh-qa-mode@1.2.0", a later retry answered
+# E409 "Cannot publish over previously staged version", and the release looked
+# failed while the tarball had been live for minutes.
+#
+# So the publish result is not taken as the verdict. The registry is asked
+# instead, and E409 is tolerated when the version turns out to be there.
+publish_output=$(npm_run publish \
   --userconfig="${npmrc_tmp}" \
   --registry="${registry}" \
-  --access public
+  --access public 2>&1)
+publish_rc=$?
+[ -n "${publish_output}" ] && printf '%s\n' "${publish_output}" | tail -5
+if [ "${publish_rc}" -ne 0 ]; then
+  case "${publish_output}" in
+    *"E409"*|*"409 Conflict"*|*"previously staged"*)
+      echo "release: npm reported a duplicate/conflict for ${next}; checking whether that version is in fact live before failing"
+      ;;
+    *)
+      fail "npm publish failed (exit ${publish_rc}); see output above"
+      ;;
+  esac
+fi
 
 # --- 4. prove it is live ---------------------------------------------------
 # A "+ pkg@x" line from npm does not mean the version is downloadable, and a
@@ -107,11 +129,26 @@ live=""
 until [ "${live}" = "${next}" ] \
   && curl -fsS --max-time 20 "${registry}${pkg}/${next}" >/dev/null 2>&1; do
   i=$((i + 1))
-  [ "${i}" -le 36 ] || fail "${pkg}@${next} is not provable after 180s (dist-tags.latest=${live:-unreadable}); if the publish itself succeeded this is registry propagation lag, rerun the index check rather than re-publishing"
+  if [ "${i}" -gt 36 ]; then
+    # The tarball can be live while dist-tags still trails it. Before failing,
+    # ask the registry directly whether the version is downloadable — that is
+    # the real question this step exists to answer.
+    if curl -fsS --max-time 20 "${registry}${pkg}/${next}" >/dev/null 2>&1; then
+      echo "release: ${pkg}@${next} is downloadable but dist-tags.latest is still ${live:-unreadable} after 180s."
+      echo "release: this is registry propagation lag, not a failed publish — the dist-tag will catch up."
+      echo "release: to point it now: curl -X PUT -H 'Authorization: Bearer <token>' \\"
+      echo "release:   -H 'Content-Type: application/json' -d '\"${next}\"' ${registry}-/package/${pkg}/dist-tags/latest"
+      live="${live:-unreadable}"
+      break
+    fi
+    fail "${pkg}@${next} is not downloadable after 180s (dist-tags.latest=${live:-unreadable}); the publish did not land — do not retry blindly, check the npm output above"
+  fi
   sleep 5
   live=$(latest_of_packument)
 done
-echo "release: npm latest = ${live}"
+if [ "${live}" = "${next}" ]; then
+  echo "release: npm latest = ${live}"
+fi
 
 # --- 5. sync the China mirror ---------------------------------------------
 # npmmirror is an independent counter, not a proxy, so a fresh publish needs an
