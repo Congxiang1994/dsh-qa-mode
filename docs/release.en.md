@@ -12,14 +12,17 @@
 
 The script:
 
-1. checks a clean tree and bumps the version (published versions are permanent and cannot be reused)
-2. runs `npm run check` and `verify-session --self-test`
-3. commits, tags `v<version>` and pushes
-4. runs `npm publish`
-5. polls the registry until the version is downloadable and `dist-tags.latest` points at it
-6. requests an npmmirror sync and confirms it
-7. runs `node scripts/check-indexes.mjs` over the five indexes
-8. prints the local-sync reminder
+1. checks for a clean tree
+2. runs `npm run check` and `verify-session --self-test` — **before** touching the version
+3. bumps the version (published versions are permanent and cannot be reused) and validates again; on failure it rolls `package.json` back
+4. commits, tags `v<version>` and pushes
+5. runs `npm publish` (`prepublishOnly` validates once more)
+6. polls the registry until the version is downloadable and `dist-tags.latest` points at it
+7. requests an npmmirror sync and confirms it
+8. runs `node scripts/check-indexes.mjs` over the five indexes
+9. prints the local-sync reminder
+
+Validation moved ahead of the bump for a concrete reason: it used to run after `npm version`, so a failing check left a tree with a changed version number — and the script's very first step rejects a dirty tree. The next run then blocked itself and needed a manual `git checkout`.
 
 Two known traps are handled: npm's `+ package@version` line does not mean the version is downloadable (the script queries the registry directly), and npmmirror counts independently rather than proxying (it needs an explicit `PUT /-/package/<pkg>/syncs`).
 
@@ -42,6 +45,16 @@ node scripts/check-indexes.mjs --self-test  # injected verification of the decis
 ```
 
 Each source should report `listed@<version>` or `absent`. For `absent`, decide whether it means "not registered" (sources 3/4/5: file the issue/PR) or "indexer threshold/lag" (sources 1/2: record and wait). **Release success is judged only by npm `dist-tags.latest`; index lag is not a failure.**
+
+The script's exit code separates two outcomes that must not be conflated, and `release.sh` treats them differently:
+
+| Exit | Meaning | What the release does |
+|---|---|---|
+| 0 | all five answered | record the state |
+| 1 | some source is absent or behind | **not a failure** (indexers rebuild on their own schedule); print the note and continue |
+| 2 | a source was unreachable / bad JSON / npm latest unavailable | **exit non-zero**: the listing state is unproven and cannot pass as "shipped" |
+
+Version comparison uses the **highest SemVer** in the `versions` array, not `versions[0]`. The ordering of that array is nowhere documented, and depending on it would turn "the index re-sorted its array" into a false "this version is behind".
 
 Another source: [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) PR #18920 added a `data/plugins/Congxiang1994__dsh-qa-mode.yml` (its README is generated — do not hand-edit). `www.dsh.so/api/submit` accepts only the indexer's internal schema from outside callers; do not try to satisfy its field errors.
 

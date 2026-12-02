@@ -1,0 +1,59 @@
+name: Bug report
+description: Something is broken — the mode does not appear, a tool is missing, or a check fails.
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before filing: a session's plugin composition is fixed when it starts, so
+        a preset change needs a **new** session. It also needs a new session for
+        the mode to appear after installing.
+  - type: input
+    id: dsh-version
+    attributes:
+      label: DSH version
+      description: Shown in the app's About panel, or the `version` in the DSH `package.json`.
+      placeholder: 0.2.2-rc.5
+    validations:
+      required: true
+  - type: input
+    id: plugin-version
+    attributes:
+      label: dsh-qa-mode version
+      placeholder: 1.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How was it installed?
+      options:
+        - Plugin marketplace
+        - dsh plugin add
+        - Local directory (link:)
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: checks
+    attributes:
+      label: Check output
+      description: |
+        Run `npm run check` and, if you have a Q&A session, `npm run verify`.
+        Paste the output — the failure lines say which invariant broke.
+      render: shell
+  - type: textarea
+    id: tools
+    attributes:
+      label: Which tools does the session show?
+      description: |
+        If the complaint is about tools, list what the session actually exposed.
+        This is the fastest way to tell a preset problem from a host one.
+      render: text

@@ -21,14 +21,18 @@ dsh-qa-mode/
 │   ├── repository.md / repository.en.md       # 本文
 │   └── images/
 │       └── qa-mode-picker.png                 # 主 README 顶部截图（模式下拉里的「问答模式」）
-├── scripts/
-│   ├── validate.mjs          # 校验 manifest + patch + locale + icon + 文档引用 + 提示词原文
-│   ├── verify-session.mjs    # 行为校验：读真实会话日志，验证工具集与提示词预算
+├── scripts/                  # 全部只在本仓库内跑，不进 npm 包（见下）
+│   ├── validate.mjs          # 校验 manifest + patch + locale + icon + files/engines + 文档引用 + 提示词原文
+│   ├── verify-session.mjs    # 行为校验：读真实会话日志，验证工具集、提示词与请求预算
+│   ├── measure.mjs           # 数字来源：读真实会话，打印工具数 / schema 字节 / 提示词字符
 │   ├── check-indexes.mjs     # 复核五个插件索引源的收录与版本
-│   ├── release.sh            # 一条命令发版：bump → 校验 → 提交打 tag 推送 → npm 发布 → 验活 → 同步镜像 → 索引复核
+│   ├── release.sh            # 一条命令发版：校验 → bump → 再校验 → 提交打 tag 推送 → npm 发布 → 验活 → 同步镜像 → 索引复核
 │   └── publish.sh            # 只发 npm（不提交、不验活），日常手动用
-└── .github/workflows/
-    └── checks.yml            # push / PR 自动跑校验
+├── CHANGELOG.md              # 版本变更记录，与 tag 同步维护
+├── .editorconfig             # 缩进/换行/编码统一
+└── .github/
+    ├── workflows/checks.yml  # push / PR 自动跑 check + 两个 self-test
+    └── ISSUE_TEMPLATE/       # bug / 功能请求模板
 ```
 
 ## 关键文件
@@ -39,7 +43,9 @@ dsh-qa-mode/
 
 **`docs/`**：主 README 刻意只保留亮点和导航；架构、技术、发布、开发、仓库各自的细节拆成独立文档，中英成对。校验脚本会检查提示词原文在中英文文档里的一致性，避免拆分后漂移。
 
-**`scripts/`**：`validate.mjs` 管「声明对不对」，`verify-session.mjs` 管「跑出来对不对」，`check-indexes.mjs` 管「发出去对不对」，`release.sh` 把三者串成一条发版链。
+**`scripts/`**：`validate.mjs` 管「声明对不对」，`verify-session.mjs` 管「跑出来对不对」，`measure.mjs` 管「文档里的数字对不对」，`check-indexes.mjs` 管「发出去对不对」，`release.sh` 把它们串成一条发版链。
+
+这些脚本**不随 npm 包发布**（`files` 里没有 `scripts/`）。它们 import `yaml`、`semver` 这些 devDependencies，装进用户 profile 后既用不上也跑不起来。validate 有断言防止有人把它们加回 `files`。
 
 ## 设计原则
 
@@ -47,3 +53,5 @@ dsh-qa-mode/
 2. **宿主负责 provider**：本插件不消费任何搜索服务配置，检索能力随宿主 profile 自然变化。
 3. **文档分层**：主文件扫一眼就懂亮点，细节按需点开；中英同步、提示词逐字校验。
 4. **验证要能证伪**：自检用注入的坏样本，发布以 registry 的 `dist-tags.latest` 为唯一准绳。
+5. **数字可复现**：文档里的体积数字由脚本从真实会话测出，不手写——手写的必然漂移。
+6. **仓库只放产品本身**：项目内部的 agent 指令与流程记在本地（`~/.dsh/memory/projects/dsh-qa-mode.md`），不进公开仓库；`.gitignore` 挡掉 `AGENTS.md`、`CLAUDE.md`。

@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: DeepSeek Harness documentation
+    url: https://github.com/Congxiang1994/dsh-qa-mode#readme
+    about: Start here for what the mode does and what it deliberately leaves out.

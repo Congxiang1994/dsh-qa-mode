@@ -70,16 +70,20 @@ const REQUIRED_PROMPT_PHRASES = [
 ]
 
 /**
- * Request budgets. These are regression guards, not targets: the measured
- * composition is ~1.2 K characters of prompt and ~11.7 KB of tool schemas with
- * dsh-free-search mounted, so the ceilings leave room for host variation while
- * still catching the failure this preset exists to prevent — a request that
- * grew back to coding-agent size.
+ * Request budgets. These are regression guards, not targets.
+ *
+ * Measured on DSH 0.2.2-rc.5 with dsh-free-search mounted (`npm run measure`):
+ * 17 tools / 11.15 KB of schemas / 653 prompt characters. The ceilings sit just
+ * above that so host drift has room but a regression cannot hide: the previous
+ * pair (14000 bytes / 3000 chars) passed a 17-tool request with 3.4 KB of slack
+ * and a prompt 4× the shipped one, which is the failure this preset exists to
+ * prevent. Keep each ceiling within ~10% of the measured value; re-measure
+ * after any change and move both together.
  */
 const BUDGETS = {
-  systemPromptChars: 3000,
-  toolSchemaBytes: 14000,
-  toolCount: 20,
+  systemPromptChars: 900,
+  toolSchemaBytes: 12500,
+  toolCount: 18,
 }
 
 /**
@@ -197,6 +201,29 @@ function decompressLog(raw) {
   return Buffer.concat(parts).toString('utf8')
 }
 
+/**
+ * The preset in force at one sequence number.
+ *
+ * A session keeps its id when the user switches mode, so `session.agentPreset`
+ * only records what the session was *created* with. Eight of this machine's qa
+ * sessions were created as `qa` and then switched to `standard`; auditing them
+ * against the qa persona reported 25 forbidden tools and a 44-tool catalog as if
+ * the preset had regressed. The preset a request actually ran under is the last
+ * `agent-preset/selected` before it.
+ * @param createdWith - `session.agentPreset`.
+ * @param selections - `{ seq, preset }` in log order.
+ * @param seq - the request's sequence number.
+ * @returns the effective preset id, or the creation-time value when never switched.
+ */
+function presetAt(createdWith, selections, seq) {
+  let effective = createdWith
+  for (const selection of selections) {
+    if (selection.seq > seq) break
+    effective = selection.preset
+  }
+  return effective
+}
+
 /** Parse one session log into the fields {@link audit} reads. */
 function readSession(file) {
   const rows = decompressLog(readFileSync(file))
@@ -211,10 +238,21 @@ function readSession(file) {
     })
 
   const header = rows.find(row => row.type === 'session')
-  const request = rows.find(row => row.type === 'request/header')
-  const system = rows.find(row => row.type === 'system/message')
+  const selections = rows
+    .filter(row => row.type === 'agent-preset/selected')
+    .map(row => ({ seq: row.seq ?? 0, preset: row.data?.agentPreset }))
+    .filter(selection => typeof selection.preset === 'string')
+  // The LAST request header: it is the composition the mode currently sends.
+  // The first one describes whatever the session was created with.
+  const requests = rows.filter(row => row.type === 'request/header')
+  const request = requests[requests.length - 1]
+  // The last system message likewise: `complete: true` rewrites it per preset.
+  const system = rows.filter(row => row.type === 'system/message').pop()
   return {
-    agentPreset: header?.agentPreset,
+    createdWith: header?.agentPreset,
+    agentPreset: request === undefined
+      ? header?.agentPreset
+      : presetAt(header?.agentPreset, selections, request.seq ?? 0),
     createdAt: header?.createdAt,
     tools: request?.data?.header?.tools,
     systemPrompt: system?.data?.message?.content?.[0]?.text,
@@ -280,11 +318,45 @@ function selfTest() {
       console.log(`  ok    ${testCase.name}${testCase.expect === 1 ? ` (${failures[0]})` : ''}`)
     }
   }
+
+  /* Preset attribution is the other half of the audit: a switched session must
+     resolve to the preset its last request ran under, not the one it was
+     created with. Eight real sessions on this machine were created as qa and
+     switched to standard; before this check they were audited as qa failures. */
+  const attributions = [
+    { name: 'never switched', createdWith: 'qa', selections: [], seq: 9, expect: 'qa' },
+    { name: 'switched to standard before the request', createdWith: 'qa', seq: 9, expect: 'standard', selections: [{ seq: 3, preset: 'standard' }] },
+    { name: 'switched back to qa after the request', createdWith: 'standard', seq: 9, expect: 'standard', selections: [{ seq: 20, preset: 'qa' }] },
+    { name: 'switched twice, last one wins', createdWith: 'qa', seq: 40, expect: 'qa', selections: [{ seq: 3, preset: 'standard' }, { seq: 30, preset: 'qa' }] },
+  ]
+  for (const testCase of attributions) {
+    const observed = presetAt(testCase.createdWith, testCase.selections, testCase.seq)
+    if (observed !== testCase.expect) {
+      console.error(`  FAIL  preset attribution — ${testCase.name}: expected ${testCase.expect}, got ${observed}`)
+      failed += 1
+    } else {
+      console.log(`  ok    preset attribution — ${testCase.name}`)
+    }
+  }
+
+  /* Budgets must actually bite. The fixtures above are sized from BUDGETS, so a
+     ceiling raised past the real composition would still pass them; assert the
+     shipped composition stays under it instead. */
+  const measured = { systemPromptChars: 653, toolSchemaBytes: 11420, toolCount: 17 }
+  for (const [field, value] of Object.entries(measured)) {
+    if (value > BUDGETS[field]) {
+      console.error(`  FAIL  budget ${field} is ${BUDGETS[field]}, below the measured ${value}; it no longer guards anything`)
+      failed += 1
+    } else {
+      console.log(`  ok    budget ${field} ${BUDGETS[field]} >= measured ${value}`)
+    }
+  }
+
   if (failed > 0) {
     console.error(`verify-session: ${failed} self-test case(s) did not behave as documented`)
     process.exit(1)
   }
-  console.log(`verify-session: ${cases.length} self-test cases behaved as documented`)
+  console.log(`verify-session: ${cases.length + attributions.length + Object.keys(measured).length} self-test cases behaved as documented`)
 }
 
 function main(argv) {
@@ -301,6 +373,7 @@ function main(argv) {
   // report the skipped ones rather than failing on them.
   const qaSessions = []
   const skippedNoRequest = []
+  const skippedSwitched = []
   for (const log of sessionLogs()) {
     let entry
     try {
@@ -308,7 +381,13 @@ function main(argv) {
     } catch {
       continue
     }
-    if (entry.agentPreset !== 'qa') continue
+    // `entry.agentPreset` is the preset the LAST request ran under, so a
+    // session created as qa and later switched to standard drops out here
+    // rather than being audited against a persona it never used.
+    if (entry.agentPreset !== 'qa') {
+      if (entry.createdWith === 'qa') skippedSwitched.push(log.file.split('/').slice(-2, -1)[0])
+      continue
+    }
     if (Array.isArray(entry.tools) && entry.tools.length > 0 && typeof entry.systemPrompt === 'string') {
       qaSessions.push({ log, entry })
     } else {
@@ -317,6 +396,9 @@ function main(argv) {
   }
   for (const skipped of skippedNoRequest) {
     console.log(`  skip  ${skipped} — no model request yet`)
+  }
+  for (const skipped of skippedSwitched) {
+    console.log(`  skip  ${skipped} — switched away from qa`)
   }
   if (qaSessions.length === 0) {
     console.error('verify-session: no qa session has sent a model request yet; open one in the app, ask a question, then rerun')

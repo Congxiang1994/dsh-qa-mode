@@ -1,0 +1,134 @@
+# Changelog
+
+All notable changes to this project. Versions follow [SemVer](https://semver.org/);
+this is a plugin bundle, so the version tracks the declaration and the docs that ship with it.
+
+## [Unreleased]
+
+## [1.1.0] — 2026-12-02
+
+Correctness and honesty release: the checks now bite, and the numbers in the
+docs are measured rather than remembered.
+
+### Fixed
+
+- **`disabled: false` was reported as an error.** `validate.mjs` rejected an
+  explicitly enabled plugin row, so a correct declaration could fail the gate.
+  Only `disabled: true` is rejected now; `!!js` platform gates stay allowed.
+- **`verify-session` audited sessions that had switched away from Q&A.** A
+  session keeps its id when its preset changes, and the script read the session's
+  creation-time preset together with its *first* request header. Eight sessions
+  on the author's machine were created as `qa` and later switched to `standard`,
+  and were then reported as 25 forbidden tools plus a bloated prompt. The
+  effective preset is now resolved from the last `agent-preset/selected` before
+  the request, and the last header and system message are the ones read.
+- **The published package shipped scripts that could not run.** `files` included
+  `scripts/*.mjs`, which import `yaml` and `semver` from devDependencies; an
+  installed copy failed with `ERR_MODULE_NOT_FOUND`. The scripts are no longer
+  published, and validate asserts they stay out.
+- **A failed validation left a dirty tree.** `release.sh` bumped the version
+  before validating, so a failing check left a modified `package.json` that the
+  script's own clean-tree gate then rejected on the next run. Validation now runs
+  first, and a post-bump failure rolls the version file back.
+- **An unreachable index read as a lagging one.** `release.sh` swallowed the
+  index checker's exit code entirely. It now distinguishes "unreachable, state
+  unproven" (non-zero) from "not yet listed" (a note).
+- **Index versions were compared positionally.** `check-indexes.mjs` used
+  `versions[0]`, an undocumented ordering assumption; it now compares SemVer.
+
+### Changed
+
+- **`searchMaxResults` 5 → 8.** One call may carry ten queries and results are
+  merged before the cap applies, so ten sub-questions shared five sources —
+  under one per question. The multi-query guidance in the persona was
+  self-defeating at 5.
+- **The time-window rule no longer assumes a filtering tool exists.**
+  `advanced_search` is only present when `dsh-free-search` is installed; the
+  persona now says to prefer a filtering tool when available and otherwise use a
+  plain search with an explicit year qualifier.
+- **`engines.node` `>=20` → `>=22.15`.** The verifier uses
+  `zlib.zstdDecompressSync`, which does not exist on 20.x.
+- **`engines.dsh` `>=0.2.2-rc.3 <0.4.0-0` → `>=0.2.2-rc.3 <0.3.0-0`.** The 0.3
+  line has never been tested; the old range claimed it anyway.
+- **Verifier budgets tightened** to within ~10% of the measured request
+  (prompt 3000 → 900 chars, schemas 14000 → 12500 bytes, tools 20 → 18). The old
+  ceilings passed a request 3.4 KB heavier than the shipped one.
+- **Documentation numbers replaced with measurements.** `44 tools / 42 KB → 8
+  tools / 2 KB` and `6.1 K → 1.2 K characters` were all wrong. Measured on DSH
+  0.2.2-rc.5: 44 / 39.66 KB / 8286 chars → 17 / 11.15 KB / 653 chars. The
+  eight-tool floor is 4.26 KB, not 2.0 KB — the four host-registered tools alone
+  cost 2.90 KB and cannot be excluded.
+- **The English prompt quote is now checked structurally.** It was only checked
+  for existence, so the two languages could drift rule by rule; the check now
+  compares rule counts.
+- **The prompt is read from the parsed YAML.** The verbatim check used a regex
+  counting sixteen spaces, which broke on any indentation edit.
+- **`npm publish` cannot skip validation** — `prepublishOnly` runs validate.
+- **CI uses `npm ci`** instead of `npm install`.
+
+### Added
+
+- `scripts/measure.mjs` / `npm run measure`: prints tools, schema bytes and
+  prompt characters from a real session, so the documented figures are
+  reproducible instead of retyped.
+- `CHANGELOG.md`, `.editorconfig`, and GitHub issue templates.
+- Self-test coverage for preset attribution, budget floors, and index array
+  ordering.
+
+### Removed
+
+- `AGENTS.md` is no longer part of the repository. Project-internal agent
+  instructions live outside the public repo; `.gitignore` excludes `AGENTS.md`
+  and `CLAUDE.md` so they cannot creep back in.
+
+## [1.0.11] — 2026-12-01
+
+- Docs: add the mode-picker screenshot to both main READMEs; validate the file
+  exists and is referenced by absolute URL.
+
+## [1.0.10] — 2026-11-27
+
+- Docs: add a "what is this" introduction; fold the technical detail into a
+  collapsible block.
+
+## [1.0.9] — 2026-11-26
+
+- Docs: add a GitHub star prompt.
+
+## [1.0.8] — 2026-11-26
+
+- Docs: restructure the README around highlights; split architecture, technical,
+  release, development and repository docs into paired files.
+
+## [1.0.7] — 2026-11-26
+
+- Launch independent web searches concurrently in one reply; raise
+  `searchMaxQueries` to 10.
+
+## [1.0.6] — 2026-11-26
+
+- Require all five plugin indexes on every release; add `check-indexes.mjs`.
+
+## [1.0.5] — 2026-11-26
+
+- Make local profile sync part of a release.
+
+## [1.0.4] — 2026-11-26
+
+- Place the Q&A mode between Standard and PTC (`order: 1.5`).
+
+## [1.0.3] — 2026-11-26
+
+- Use a complete persona prompt (`complete: true`) to bound the system prompt.
+
+## [1.0.2] — 2026-11-26
+
+- Add the behavioural session verifier.
+
+## [1.0.1] — 2026-11-26
+
+- Tighten search and fetch bounds; mount the tool-result pruner.
+
+## [1.0.0] — 2026-11-26
+
+- First release: a declarative Q&A agent preset for DeepSeek Harness.

@@ -12,14 +12,17 @@
 
 脚本按顺序做完：
 
-1. 检查工作区干净，bump 版本号（已发布过的版本永久占位，不能复用）
-2. `npm run check` + `verify-session --self-test`
-3. `git commit` + `v<版本>` tag + `git push`
-4. `npm publish`
-5. 轮询 registry 确认该版本可下载且 `dist-tags.latest` 指向它
-6. 请求 npmmirror 同步并确认
-7. 跑 `node scripts/check-indexes.mjs` 复核五个索引源
-8. 打印本机同步提示
+1. 检查工作区干净
+2. `npm run check` + `verify-session --self-test`（**在改版本号之前**）
+3. bump 版本号（已发布过的版本永久占位，不能复用），再校验一次；失败就回滚 `package.json`
+4. `git commit` + `v<版本>` tag + `git push`
+5. `npm publish`（`prepublishOnly` 会再跑一次 validate）
+6. 轮询 registry 确认该版本可下载且 `dist-tags.latest` 指向它
+7. 请求 npmmirror 同步并确认
+8. 跑 `node scripts/check-indexes.mjs` 复核五个索引源
+9. 打印本机同步提示
+
+校验放在 bump 之前是有原因的：原来先改版本号再校验，校验一失败就留下一个改过版本的脏工作区，而脚本第一步就是脏工作区检查——下一次运行会被自己挡住，只能人工 `git checkout`。
 
 两个已知坑都写进脚本了：
 
@@ -49,6 +52,16 @@ node scripts/check-indexes.mjs --self-test  # 注入式验证判定逻辑，不�
 ```
 
 判定标准：五个源逐一报出 `listed@<版本>` 或 `absent`；`absent` 时判断是「未登记」（源 3/4/5：去补 issue/PR）还是「索引器阈值/延迟」（源 1/2：记录并等待）。**发布是否成功只看 npm `dist-tags.latest`，索引滞后不算失败。**
+
+脚本退出码区分两种情况，`release.sh` 也据此区别对待：
+
+| 退出码 | 含义 | 发版流程怎么处理 |
+|---|---|---|
+| 0 | 五个源都查到了 | 记账 |
+| 1 | 有源 absent 或版本滞后 | **不算失败**（索引器按自己的节奏重建），打印提示继续 |
+| 2 | 有源连不上 / JSON 解析失败 / npm latest 查不到 | **非 0 退出**：状态未能证实，不能当作"发出去了" |
+
+版本比较取 `versions` 数组里 **SemVer 最大的那个**，不是 `versions[0]`。索引的排序方式没有文档约定，依赖它会让"数组顺序变了"被误报成"版本滞后了"。
 
 其他曾登记过的源：[awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 的 PR #18920 只加了 `data/plugins/Congxiang1994__dsh-qa-mode.yml`（README 由脚本生成，不要手改），等维护者合并。`www.dsh.so/api/submit` 只收索引器内部完整 schema，外部调不通，不要照着报错凑字段。
 

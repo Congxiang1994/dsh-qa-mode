@@ -1,3 +1,8 @@
 node_modules/
 *.tgz
 .DS_Store
+
+# Agent instructions for this project live in ~/.dsh/memory/projects/dsh-qa-mode.md,
+# not in the public repository. Keep the root clean of agent-directed files.
+AGENTS.md
+CLAUDE.md

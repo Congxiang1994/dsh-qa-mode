@@ -36,18 +36,19 @@
     "README.en.md",
     "docs/*.md",
     "docs/images/*.png",
-    "LICENSE",
-    "scripts/validate.mjs",
-    "scripts/verify-session.mjs",
-    "scripts/check-indexes.mjs"
+    "CHANGELOG.md",
+    "LICENSE"
   ],
   "scripts": {
     "check": "node scripts/validate.mjs",
-    "verify": "node scripts/verify-session.mjs"
+    "verify": "node scripts/verify-session.mjs",
+    "measure": "node scripts/measure.mjs",
+    "release": "./scripts/release.sh",
+    "prepublishOnly": "node scripts/validate.mjs"
   },
   "engines": {
-    "node": ">=20",
-    "dsh": ">=0.2.2-rc.3 <0.4.0-0"
+    "node": ">=22.15",
+    "dsh": ">=0.2.2-rc.3 <0.3.0-0"
   },
   "devDependencies": {
     "semver": "^7.6.3",

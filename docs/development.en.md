@@ -6,22 +6,37 @@
 npm install
 npm run check     # declaration checks: manifest, patch rows, preset plugins, locale, icon, doc references and verbatim prompt
 npm run verify    # behavioural check: reads the newest Q&A session for tools, prompt and request budgets
+npm run measure   # where the numbers come from: prints tools, schema bytes and prompt characters from a real session
 ```
 
-Both exit non-zero on failure.
+All three exit non-zero on failure.
 
-## Two layers of validation
+## Three layers of validation
 
-**`npm run check` (`scripts/validate.mjs`)** proves the declaration is well-formed: manifest, patch structure, preset order/plugin list, locale, icon, and a verbatim check that the prompt quoted in the Chinese and English docs matches `cordis.patch.yml`. It cannot prove the declaration produced the promised composition — a preset assembles from whichever rows survived, so a wrong row still installs.
+**`npm run check` (`scripts/validate.mjs`)** proves the declaration is well-formed: manifest, patch structure, preset order/plugin list, locale, icon, `files` and `engines`, and a character-for-character check that the prompt quoted in the Chinese doc matches `cordis.patch.yml`. It cannot prove the declaration produced the promised composition — a preset assembles from whichever rows survived, so a wrong row still installs.
 
-**`npm run verify` (`scripts/verify-session.mjs`)** closes that gap. It reads the real `request/header` and system prompt of the newest Q&A session under `~/.dsh/sessions/` and asserts:
+**`npm run verify` (`scripts/verify-session.mjs`)** closes that gap. It reads the **last** `request/header` and system prompt of the newest Q&A session under `~/.dsh/sessions/` and asserts:
 
-- the session really runs the `qa` preset
+- that request really ran the `qa` preset — decided from the last `agent-preset/selected` in the session, not from the preset the session was created with
 - read-only tools are present and no write/execute/delegate tool is
 - the persona's key rules actually reached the model
-- the request is inside budget (prompt < 3000 chars, schemas < 14000 bytes, at most 20 tools)
+- the request is inside budget (prompt <= 900 chars, schemas <= 12500 bytes, at most 18 tools)
 
 `npm run verify -- --all` checks every historical Q&A session.
+
+The budgets are not guesses: they sit about 10% above what `npm run measure` reports. Change the composition, re-measure, and move both together. The self-test asserts the budget is never below the measured value — a ceiling raised past the real request stops guarding anything.
+
+## Where the numbers come from
+
+Every tool count, schema byte figure and prompt length in the README and `docs/` comes from:
+
+```sh
+npm run measure
+```
+
+It reads real local session logs (not static estimation) and prints a table attributed by preset. Request size is not a property of the declaration — it is what the host assembled: host-registered tools, whichever search plugins are installed, and the model name interpolated into `{{model}}` all change it. A number typed into a document therefore drifts; a measurement script makes it reproducible.
+
+After editing `cordis.patch.yml`, re-run `npm run measure` and copy the new figures into the README and `docs/technical*.md`.
 
 ## Injected self-tests
 
@@ -32,6 +47,8 @@ node scripts/verify-session.mjs --self-test
 node scripts/check-indexes.mjs --self-test   # index decision logic, offline
 ```
 
+The self-tests cover: preset attribution (a session switched mid-way must resolve to the preset its last request ran under), budget floors (a budget below the measured value fails), and index version comparison (reversing the array must not change the verdict).
+
 `release.sh` runs the verifier's self-test on every release.
 
 ## Hard constraints
@@ -39,6 +56,7 @@ node scripts/check-indexes.mjs --self-test   # index decision logic, offline
 - **Pure declarative, zero runtime code**: do not add `index.js` or runtime dependencies. The only runtime declaration is the single `@deepseek-ai/dsh-agent-preset` row in `cordis.patch.yml`.
 - **Do not pin `searchProvider`**: a pinned provider id dangles when that plugin is disabled, making every search fail with `configured web provider is not registered`.
 - Keep the `author` field in `package.json` — the plugin market shows it.
+- **Do not publish `scripts/` in `files`**: the development scripts import `yaml` and `semver` from devDependencies, so an installed copy would fail with `ERR_MODULE_NOT_FOUND`. Validate asserts this.
 - Pass `--cache` under `$TMPDIR` to npm calls; non-interactive scripts must not depend on `.bashrc`.
 - Changes ship immediately under a standing authorization; see [Releasing](release.en.md).
 
@@ -54,4 +72,4 @@ The main README covers highlights only; the trade-offs are split by topic under 
 | [Development](development.en.md) | this document |
 | [Repository layout](repository.en.md) | directory tree and file roles |
 
-Chinese and English docs are maintained in pairs; validate checks prompt-source consistency across them.
+Chinese and English docs are maintained in pairs: the Chinese prompt source is compared verbatim, and the English translation is checked for a matching number of rules.

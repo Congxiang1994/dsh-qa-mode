@@ -47,6 +47,18 @@ cd "${root}"
 # --- 0. clean tree ---------------------------------------------------------
 [ -z "$(git status --porcelain)" ] || fail "working tree is dirty; commit or stash first"
 
+# --- 1. validate before touching the version --------------------------------
+# Validation used to run after `npm version`, so a failing check left a bumped
+# package.json in a tree the next run refuses to start from (the clean-tree gate
+# is the first thing this script does). Prove the project is releasable first;
+# the bump then only happens on a tree that already passed.
+npm_run run check || fail "bundle validation failed"
+
+# The verifier's self-test runs on every release: it needs no session of its own
+# and proves the behavioural assertions still reject a broken composition before
+# that composition is published.
+node scripts/verify-session.mjs --self-test || fail "the behavioural verifier's self-test failed"
+
 current=$(node -p "require('./package.json').version")
 bump="${1:-patch}"
 case "${bump}" in
@@ -59,13 +71,11 @@ next=$(node -p "require('./package.json').version")
 [ "${next}" != "${current}" ] || fail "next version equals current (${current})"
 echo "release: ${pkg} ${current} -> ${next}"
 
-# --- 1. validate -----------------------------------------------------------
-npm_run run check || fail "bundle validation failed"
-
-# The verifier's self-test runs on every release: it needs no session of its own
-# and proves the behavioural assertions still reject a broken composition before
-# that composition is published.
-node scripts/verify-session.mjs --self-test || fail "the behavioural verifier's self-test failed"
+# --- 1b. validate again, now with the version in place ---------------------
+# Cheap, and it is the only thing standing between a bad bump and a published
+# version number (which is permanent: npm never lets a version be reused).
+rollback() { git checkout -- package.json package-lock.json 2>/dev/null || true; }
+npm_run run check || { rollback; fail "bundle validation failed at ${next}; version rolled back"; }
 
 # --- 2. commit + tag + push ------------------------------------------------
 git add -A
@@ -109,7 +119,20 @@ echo "release: npmmirror checked"
 # Five user-designated indexes. dsh.so rebuilds from npm on its own; dshopen/
 # dshfind/xivie-a were registered once by issue/PR and then follow npm. This
 # step verifies all five rather than assuming registration means listed.
-node scripts/check-indexes.mjs || echo "release: index check found absent/outdated sources (see above; npm latest is the release gate)"
+#
+# The exit code distinguishes the two outcomes that must not be conflated:
+#   2 = an index was unreachable, so its listing state is UNPROVEN. That is a
+#       technical failure of this release's verification, not index lag.
+#   1 = every index answered, some are absent/behind. Expected right after a
+#       publish (the indexers rebuild on their own schedule) and not a failure.
+# Swallowing both with `|| echo` is what used to make an unverifiable release
+# read as a green one.
+node scripts/check-indexes.mjs && index_rc=0 || index_rc=$?
+if [ "${index_rc}" -eq 2 ]; then
+  fail "index verification failed: an index was unreachable, so its state is unproven"
+elif [ "${index_rc}" -eq 1 ]; then
+  echo "release: some indexes are absent/behind (normal lag; npm latest is the release gate)"
+fi
 
 echo "release: ${pkg}@${next} published and verified"
 

@@ -21,14 +21,18 @@ dsh-qa-mode/
 │   ├── repository.md / repository.en.md       # this document
 │   └── images/
 │       └── qa-mode-picker.png                 # main README screenshot (Q&A mode in the picker)
-├── scripts/
-│   ├── validate.mjs          # manifest + patch + locale + icon + doc references + verbatim prompt
+├── scripts/                  # repository-only; never published to npm (see below)
+│   ├── validate.mjs          # manifest + patch + locale + icon + files/engines + doc references + verbatim prompt
 │   ├── verify-session.mjs    # behavioural check against a real session log
+│   ├── measure.mjs           # the source of the numbers: tools, schema bytes, prompt chars
 │   ├── check-indexes.mjs     # recheck the five plugin indexes and their versions
-│   ├── release.sh            # full release: bump -> check -> commit/tag/push -> npm -> verify -> mirror -> indexes
+│   ├── release.sh            # full release: check -> bump -> check -> commit/tag/push -> npm -> verify -> mirror -> indexes
 │   └── publish.sh            # npm only (no commit, no verification)
-└── .github/workflows/
-    └── checks.yml            # run checks on push and PR
+├── CHANGELOG.md              # release history, kept in step with the tags
+├── .editorconfig             # shared indentation / newline / encoding
+└── .github/
+    ├── workflows/checks.yml  # run check + both self-tests on push and PR
+    └── ISSUE_TEMPLATE/       # bug and feature-request forms
 ```
 
 ## Key files
@@ -39,7 +43,9 @@ dsh-qa-mode/
 
 **`docs/`**: the main README deliberately keeps only highlights and navigation; architecture, technical, release, development and repository details are split into paired Chinese/English documents. validate checks verbatim prompt consistency across them so the split cannot drift.
 
-**`scripts/`**: `validate.mjs` answers "is the declaration right?", `verify-session.mjs` "does the running composition match?", `check-indexes.mjs` "did it actually ship?", and `release.sh` chains all three into one release path.
+**`scripts/`**: `validate.mjs` answers "is the declaration right?", `verify-session.mjs` "does the running composition match?", `measure.mjs` "are the numbers in the docs right?", `check-indexes.mjs` "did it actually ship?", and `release.sh` chains them into one release path.
+
+These scripts **do not ship in the npm package** (`files` contains no `scripts/`). They import `yaml` and `semver` from devDependencies, so an installed copy could neither run them nor need them. validate asserts they never get added back to `files`.
 
 ## Design principles
 
@@ -47,3 +53,5 @@ dsh-qa-mode/
 2. **The host owns the provider**: this bundle consumes no search-service configuration; retrieval quality follows the host profile naturally.
 3. **Layered docs**: the main file is scannable at a glance, details are one click away; Chinese and English stay in sync with verbatim prompt checks.
 4. **Falsifiable verification**: self-tests use injected bad samples, and release success is judged solely by the registry's `dist-tags.latest`.
+5. **Reproducible numbers**: request-size figures in the docs are measured from a real session by a script, never typed by hand — typed numbers drift.
+6. **The repo holds the product only**: internal agent instructions and workflows live locally in `~/.dsh/memory/projects/dsh-qa-mode.md`, not in the public repository; `.gitignore` excludes `AGENTS.md` and `CLAUDE.md`.

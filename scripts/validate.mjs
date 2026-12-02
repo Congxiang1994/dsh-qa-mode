@@ -44,6 +44,15 @@ const document = typeof patchPath === 'string'
   ? parse(readFileSync(join(root, patchPath), 'utf8'))
   : []
 
+/* The preset declaration and its child rows, read from the parsed document
+   rather than the file text: a row named in a comment, or a prompt quoted in
+   prose, must not satisfy a check about what the composition actually mounts. */
+const presetConfig = (Array.isArray(document) ? document : [])
+  .flatMap(entry => entry?.insert ?? [])
+  .find(row => row?.name === '@deepseek-ai/dsh-agent-preset')?.config
+const presetPlugins = Array.isArray(presetConfig?.plugins) ? presetConfig.plugins : []
+const rowOf = id => presetPlugins.find(plugin => plugin?.id === id)
+
 if (typeof patchPath === 'string') {
   check(Array.isArray(document) && document.length > 0, `${patchPath} must be a non-empty YAML array`)
 
@@ -75,11 +84,10 @@ if (typeof patchPath === 'string') {
     for (const [index, plugin] of (Array.isArray(plugins) ? plugins : []).entries()) {
       check(typeof plugin?.name === 'string' && plugin.name.length > 0,
         `plugins[${index}] needs a package name`)
-      check(plugin?.disabled !== false,
-        `plugins[${index}] should not be hard-disabled in every environment`)
-      // `disabled: true` is the other way to write "never active". A `!!js`
-      // expression is a string here and is deliberately allowed: it is a
-      // platform gate, not a permanent off switch.
+      // Only `disabled: true` means "never active". `disabled: false` is an
+      // explicit enable and `!!js` is a platform gate (it parses as a string
+      // here), so neither may be rejected: the earlier rule that also failed
+      // `false` reported a healthy row as broken.
       check(plugin?.disabled !== true,
         `plugins[${index}] must not be permanently disabled in the declaration`)
       const grouped = plugin?.group === true
@@ -145,6 +153,18 @@ for (const file of ['README.md', 'README.en.md']) {
    ten explicitly rather than trusting the links to resolve. */
 const splitDocs = ['architecture', 'technical', 'release', 'development', 'repository']
   .flatMap(name => [`docs/${name}.md`, `docs/${name}.en.md`])
+check(statSync(join(root, 'CHANGELOG.md'), { throwIfNoEntry: false })?.isFile() === true,
+  'CHANGELOG.md must exist: the marketplaces have no release-notes surface, so the file is the only change history')
+check(statSync(join(root, '.gitignore'), { throwIfNoEntry: false })?.isFile() === true, '.gitignore must exist')
+check(readFileSync(join(root, '.gitignore'), 'utf8').includes('AGENTS.md'),
+  '.gitignore must exclude AGENTS.md: project-internal agent instructions stay out of the public repository')
+/* The exclusion is only worth having if nothing slipped back in: a tracked
+   AGENTS.md would ship in the npm tarball and appear in the public repo even
+   while .gitignore lists it. */
+for (const agentFile of ['AGENTS.md', 'CLAUDE.md']) {
+  check(statSync(join(root, agentFile), { throwIfNoEntry: false }) === undefined,
+    `${agentFile} must not exist in this repository: project-internal agent instructions live outside it`)
+}
 for (const file of splitDocs) {
   const path = join(root, file)
   const isFile = statSync(path, { throwIfNoEntry: false })?.isFile() === true
@@ -153,28 +173,52 @@ for (const file of splitDocs) {
 }
 
 /* The Chinese architecture doc quotes the persona prompt exactly as the patch
-   ships it; the English one carries a fenced translation. The main READMEs
-   intentionally quote neither, so the verbatim check follows the prompt to its
-   new home. A drifting quote is otherwise invisible until a reader notices. */
-const personaSource = readFileSync(join(root, 'cordis.patch.yml'), 'utf8')
-const personaMatch = personaSource.match(/prefix: \|\n((?: {16}.*\n| *\n)+)/)
-check(personaMatch !== null, 'cordis.patch.yml must declare the persona prompt as a block scalar')
-if (personaMatch !== null) {
-  const normalize = value => value.split('\n').map(line => line.trim()).filter(Boolean).join('\n')
-  const expected = normalize(personaMatch[1].replace(/^ {16}/gm, ''))
-  const zhDoc = readFileSync(join(root, 'docs/architecture.md'), 'utf8')
-  const fencedZh = [...zhDoc.matchAll(/```[a-z]*\n([\s\S]*?)```/g)]
-    .map(match => match[1])
-    .find(block => block.includes('问答助手'))
+   ships it; the English one carries a translation of the same rules. A drifting
+   quote is otherwise invisible until a reader notices.
+
+   The prompt is read from the *parsed* declaration, not by regex-matching the
+   YAML text: the old space-counting pattern broke on any indentation edit and
+   reported a confusing "must declare a block scalar" instead of a real
+   difference. */
+const personaPrefix = rowOf('persona')?.config?.prefix
+check(typeof personaPrefix === 'string' && personaPrefix.length > 0,
+  'the persona row must declare a non-empty config.prefix (the system prompt)')
+
+/** Compare prompt text ignoring indentation and blank lines. */
+const normalize = value => value.split('\n').map(line => line.trim()).filter(Boolean).join('\n')
+
+/** Every fenced block in one document. */
+const fencedBlocks = file => [...readFileSync(join(root, file), 'utf8')
+  .matchAll(/```[a-z]*\n([\s\S]*?)```/g)].map(match => match[1])
+
+if (typeof personaPrefix === 'string') {
+  const expected = normalize(personaPrefix)
+
+  const fencedZh = fencedBlocks('docs/architecture.md').find(block => block.includes('问答助手'))
   check(fencedZh !== undefined, 'docs/architecture.md must quote the persona prompt in a fenced block')
   if (fencedZh !== undefined) {
-    check(normalize(fencedZh) === expected, 'docs/architecture.md quotes a persona prompt that differs from cordis.patch.yml')
+    check(normalize(fencedZh) === expected,
+      'docs/architecture.md quotes a persona prompt that differs from cordis.patch.yml')
   }
-  const enDoc = readFileSync(join(root, 'docs/architecture.en.md'), 'utf8')
-  const fencedEn = [...enDoc.matchAll(/```[a-z]*\n([\s\S]*?)```/g)]
-    .map(match => match[1])
-    .find(block => block.includes('Answer first'))
-  check(fencedEn !== undefined, 'docs/architecture.en.md must quote the English persona prompt in a fenced block')
+
+  /* The English block is a translation, so it cannot be compared verbatim. What
+     it must match is structure: the same paragraph, the same number of rule
+     lines, in the same order. A rule added, removed or merged on one side
+     without the other shifts a count and is caught here. */
+  const enDoc = 'docs/architecture.en.md'
+  const fencedEn = fencedBlocks(enDoc).find(block => block.includes('Answer first'))
+  check(fencedEn !== undefined, `${enDoc} must quote the English persona prompt in a fenced block`)
+  if (fencedEn !== undefined) {
+    const zhLines = expected.split('\n').filter(line => line.startsWith('-'))
+    const enLines = normalize(fencedEn).split('\n').filter(line => line.startsWith('-'))
+    check(zhLines.length === enLines.length,
+      `${enDoc} must translate every persona rule: cordis.patch.yml has ${zhLines.length} rules, the English block has ${enLines.length}`)
+  }
+
+  /* The main READMEs quote no prompt text and the checks no longer read them as
+     if they did; the split docs own the quotes. */
+  check(!readFileSync(join(root, 'docs/architecture.md'), 'utf8').includes('主 README 与本文件引用的原文会被'),
+    'docs/architecture.md still claims the main README quotes the prompt; only the split docs do')
 }
 
 /* The persona is the complete system prompt, so any rule missing from it is
@@ -185,7 +229,7 @@ if (personaMatch !== null) {
    file: the preset's own `description` repeats phrases like 结论先行, so a
    whole-file search would let a rule vanish from the prompt while the check
    stayed green. */
-const personaBody = personaMatch === null ? '' : personaMatch[1]
+const personaBody = typeof personaPrefix === 'string' ? personaPrefix : ''
 const personaRules = [
   '结论先行',
   '先检索再回答',
@@ -202,14 +246,10 @@ for (const rule of personaRules) {
   check(personaBody.includes(rule), `the persona prompt must keep the rule containing ${JSON.stringify(rule)}`)
 }
 
-/* The remaining checks read the parsed declaration rather than the file text:
+/* The remaining checks read the parsed declaration rather than the file text
+   (`presetConfig`, `presetPlugins` and `rowOf` are resolved once at the top):
    a number quoted in a comment, or a plugin name mentioned in prose, must not
    satisfy a check about what the composition actually mounts. */
-const presetConfig = (Array.isArray(document) ? document : [])
-  .flatMap(entry => entry?.insert ?? [])
-  .find(row => row?.name === '@deepseek-ai/dsh-agent-preset')?.config
-const presetPlugins = Array.isArray(presetConfig?.plugins) ? presetConfig.plugins : []
-const rowOf = id => presetPlugins.find(plugin => plugin?.id === id)
 
 /* `complete: true` is what removes ~2.6 KB of coding-agent guidance from every
    request. Dropping it silently restores that cost, and the persona's restated
@@ -225,16 +265,56 @@ check(Array.isArray(compactionChildren)
   'the compaction group must mount @deepseek-ai/dsh-compaction-tool-result-pruner')
 
 /* Bounds the preset is tuned around. They are config, so a typo or a later edit
-   would quietly undo the tuning this release is about. */
+   would quietly undo the tuning this release is about.
+
+   `searchMaxResults` is paired with `searchMaxQueries` deliberately: at 5 the
+   ten-query guidance was self-defeating, because results from every query are
+   merged before the cap applies. Keep the cap above half the query cap. */
 const toolWeb = rowOf('tool-web')?.config ?? {}
 const boundChecks = [
-  ['searchMaxResults', 5],
+  ['searchMaxResults', 8],
   ['searchMaxQueries', 10],
   ['searchSummaryMaxChars', 400],
   ['fetchMaxOutputChars', 60000],
 ]
 for (const [field, expected] of boundChecks) {
   check(toolWeb[field] === expected, `tool-web.${field} must stay at ${expected} (got ${JSON.stringify(toolWeb[field])})`)
+}
+check(toolWeb.searchMaxResults > toolWeb.searchMaxQueries / 2,
+  `tool-web.searchMaxResults (${toolWeb.searchMaxResults}) must exceed half of searchMaxQueries (${toolWeb.searchMaxQueries}), or a multi-query search returns under one source per question`)
+
+/* Development scripts stay out of the published package. `files` used to ship
+   scripts/*.mjs, which import `yaml` and `semver` from devDependencies — the
+   tarball installed fine and then failed with ERR_MODULE_NOT_FOUND the moment
+   anyone ran them. Nothing outside this repo needs them: the bundle is the
+   patch plus docs. */
+for (const entry of pkg.files ?? []) {
+  check(!entry.startsWith('scripts'),
+    `package.json files must not publish ${entry}: the scripts import devDependencies and cannot run from an installed copy`)
+}
+
+/* The verifier reads Zstandard-framed logs with zlib.zstdDecompressSync, which
+   arrived in Node 22.15. Declaring >=20 let a 20.x user install a package whose
+   own `npm run verify` could never run. */
+const nodeRange = pkg.engines?.node ?? ''
+check(typeof nodeRange === 'string' && semver.validRange(nodeRange) !== null,
+  `engines.node must be a SemVer range (got ${JSON.stringify(nodeRange)})`)
+if (semver.validRange(nodeRange) !== null) {
+  const floor = semver.minVersion(nodeRange)
+  check(floor !== null && semver.gte(floor, '22.15.0'),
+    `engines.node must floor at >=22.15 (got ${nodeRange}): the verifier needs zlib.zstdDecompressSync`)
+}
+
+/* The corpus this preset was verified against. A `>=0.2.2-rc.3 <0.4.0-0` range
+   claims compatibility with a whole unreleased minor line whose preset schema
+   and tool-web config keys this project has never seen; narrowing to the stable
+   line is the honest claim. */
+if (semver.validRange(dshRange) !== null) {
+  const floor = semver.minVersion(dshRange)
+  check(floor !== null && semver.gte(floor, '0.2.2-rc.3'),
+    `engines.dsh must floor at >=0.2.2-rc.3 (got ${dshRange})`)
+  check(semver.validRange(`${dshRange} 0.3.0`) === null || !semver.satisfies('0.3.0', dshRange),
+    `engines.dsh must not claim the untested 0.3 line (got ${dshRange})`)
 }
 
 /* The behavioural verifier is part of the release: it is what proves the
@@ -244,6 +324,18 @@ const verifyScript = join(root, 'scripts/verify-session.mjs')
 check(statSync(verifyScript, { throwIfNoEntry: false })?.isFile() === true, 'scripts/verify-session.mjs must exist')
 check(pkg.scripts?.verify === 'node scripts/verify-session.mjs',
   'package.json scripts.verify must run scripts/verify-session.mjs')
+
+/* The measurement script is what makes the README's request-size numbers
+   reproducible rather than remembered, so its npm entry must survive edits. */
+check(statSync(join(root, 'scripts/measure.mjs'), { throwIfNoEntry: false })?.isFile() === true,
+  'scripts/measure.mjs must exist (it is the source of the README numbers)')
+check(pkg.scripts?.measure === 'node scripts/measure.mjs',
+  'package.json scripts.measure must run scripts/measure.mjs')
+
+/* Publishing must not be able to skip validation: `npm publish` runs this hook,
+   and `scripts/publish.sh` shells out to npm publish, so both paths covered. */
+check(typeof pkg.scripts?.prepublishOnly === 'string' && pkg.scripts.prepublishOnly.includes('validate.mjs'),
+  'package.json needs scripts.prepublishOnly running scripts/validate.mjs')
 
 if (failures.length > 0) {
   console.error(`dsh-qa-mode: ${failures.length} check(s) failed`)

@@ -36,7 +36,7 @@ Sometimes you just want to **ask a question** — look something up, verify a fa
 <details>
 <summary><strong>📌 In one line &amp; key numbers</strong> (expand for the technical summary and docs index)</summary>
 
-> **In one line**: a Q&A mode for DSH — only web search, fetch and read-only file tools. The request drops from **44 tools / 42 KB of schemas** to **8 tools / 2 KB**, and the system prompt from **6.1 K to 1.2 K characters**. Switch with one click in the mode picker; ask, then move on.
+> **In one line**: a Q&A mode for DSH — only web search, fetch and read-only file tools. The request drops from **44 tools / 39.7 KB of schemas** to **17 tools / 11.2 KB**, and the system prompt from **8286 to 653 characters**. Switch with one click in the mode picker; ask, then move on. Every figure comes from `npm run measure` against a real session.
 >
 > Want to dig deeper? Design trade-offs, implementation details and engineering workflows are split by topic — read what you need:
 >
@@ -54,8 +54,8 @@ Sometimes you just want to **ask a question** — look something up, verify a fa
 
 | Highlight | What it does | Measured effect |
 |---|---|---|
-| **Fewer tools** | Search, fetch and read-only files only; no shell, file writes, subagents, workflows or skills | Tool count **44 → 8** (17 with free search installed, 7 with redundant search tools off) |
-| **A shorter context** | A complete Q&A persona replaces the coding-agent prompt; search/fetch bounds and output pruning | Schemas **42.1 KB → 2.0 KB**, prompt **6.1 K → 1.2 K** chars — saved again on every turn |
+| **Fewer tools** | Search, fetch and read-only files only; no shell, file writes, subagents, workflows or skills | Tool count **44 → 17** (8 with the nine free-search tools off; that is the floor, since the host registers 4 more this plugin cannot exclude) |
+| **A shorter context** | A complete Q&A persona replaces the coding-agent prompt; search/fetch bounds and output pruning | Schemas **39.7 KB → 11.2 KB** (down to 4.3 KB with the extra tools off), prompt **8286 → 653** chars — saved again on every turn |
 | **Faster answers** | The persona tells the model to launch independent searches in one reply; one call can carry several queries | Total wait tracks the slowest leg, not their sum; fewer rounds, less tool hesitation |
 | **Fast mode switching** | Slots into the picker at `order: 1.5` — second place, between Standard and PTC — without renumbering any built-in preset | Just pick 「问答模式」 in the dropdown; no config or code changes |
 | **Zero runtime code** | Pure declarative bundle: one preset row inserted into the Loader, no `index.js` | Install and go; no extra dependencies or runtime overhead |

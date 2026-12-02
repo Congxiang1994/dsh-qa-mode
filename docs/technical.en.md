@@ -8,9 +8,9 @@ Every Q&A request carries the full tool schemas and system prompt, so each kilob
 
 | Measure | What it does | Effect |
 |---|---|---|
-| Complete persona | `persona.complete: true` stops inheriting the coding agent's deliverable guidance, file-reference rules, checkout path and GUI URL | system prompt **6.1 K → ~1.2 K** chars |
+| Complete persona | `persona.complete: true` stops inheriting the coding agent's deliverable guidance, file-reference rules, checkout path and GUI URL | system prompt **8286 → 653** chars (measured) |
 | Concurrent search | the persona tells the model to put independent searches in one reply; `searchMaxQueries: 10` lets one call cover several sub-facts | total wait tracks the slowest leg, not their sum |
-| Tighter search | 5 sources per search, 400 chars of summary each | one search's output **~8 K → ~2 K** chars |
+| Tighter search | 8 sources per search, 400 chars of summary each | one search's output bounded near 3 K chars (the default is 10 x 800) |
 | Tighter fetch | `fetchMaxOutputChars: 60000`, `fetchTimeoutMs: 45000` | one page capped at ~15 K tokens instead of ~50 K |
 | Result pruning | mounts `tool-result-pruner` (8 KB threshold, head and tail kept) | an oversized page body no longer sits verbatim and gets resent every step |
 
@@ -30,14 +30,18 @@ It leaves tool schemas and runtime contexts alone — working directory, sandbox
 
 ## Measured toolsets
 
+Produced by `npm run measure` from a real local session, not estimated. See [Development](development.md) for how to reproduce it.
+
 | Scenario | Tools | Tool schemas | System prompt |
 |---|---|---|---|
-| Standard mode | 44 | 42.1 KB | — |
-| Q&A with `dsh-free-search` installed | 17 | 11.7 KB | 1.2 K chars |
-| Q&A without `dsh-free-search` | 8 | 2.0 KB | 1.2 K chars |
-| Q&A with only 7 tools kept | 7 | 3.3 KB | 1.2 K chars |
+| Standard mode | 44 | 39.66 KB | 8286 chars |
+| Q&A with `dsh-free-search` installed (default) | 17 | 11.15 KB | 653 chars |
+| Q&A with all 9 free-search tools turned off | 8 | 4.26 KB | 653 chars |
+| Q&A keeping only `advanced_search`/`research`/`weather` | 11 | 6.54 KB | 653 chars |
 
-Of the 17, this plugin declares only 4 (`read`, `read_image`, `web_search`, `web_fetch`); 9 come from `dsh-free-search` registering host tools, and 4 from the host. Without free search the set is 8: the plugin's 4 plus the host's `create_worktree`, `load_workspace_dependencies`, `sidebar_open` and `working_directory`.
+Of the 17, this plugin declares only 4 (`read`, `read_image`, `web_search`, `web_fetch` — 1.36 KB together); 9 come from `dsh-free-search` (7.06 KB); 4 from the host (`create_worktree`, `load_workspace_dependencies`, `sidebar_open`, `working_directory` — 2.90 KB).
+
+**The 8-tool row is a floor, not the "without free search" figure.** Those four host tools are registered regardless, and on their own they cost 2.90 KB — twice the plugin's own four. No real profile reaches "2.0 KB"; earlier versions of this document said it did, and that number was never true.
 
 ## Going further: turn off search tools you never use
 
@@ -56,4 +60,4 @@ With `dsh-free-search` installed, it registers nine search tools into the host p
 | `video_search` | optional | answers rarely need video results |
 | `domain_search` | optional | vertical lookups, for specialist questions |
 
-Measured: keeping 7 tools costs 3.3 KB of schema, 72% below the 11.7 KB of all 17.
+Turning off all nine leaves 8 tools and 4.26 KB — 62% below the default 17 tools and 11.15 KB. Keeping just `advanced_search`, `research` and `weather` gives 11 tools and 6.54 KB, 41% below default, which is usually the sweet spot.

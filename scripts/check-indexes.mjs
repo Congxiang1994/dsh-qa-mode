@@ -8,9 +8,22 @@
  *
  * 退出码约定：
  *   0  = 五个源都查询成功并输出状态（absent 是允许状态，由人判断是未登记还是索引器阈值）
- *   非 0 = 技术性失败（网络 / JSON / npm latest 查不到），或 --strict 下有源未跟上
+ *   1  = --strict 下有源未跟上（索引滞后，不是发布失败）
+ *   2  = 技术性失败（网络 / JSON / npm latest 查不到）：状态未能证实
  */
 const PKG = 'dsh-qa-mode';
+
+/* semver is a devDependency of this repo and is present wherever `npm install`
+   has run, which is every place this script is meant to run from (a checkout,
+   CI, `release.sh`). It is loaded lazily so `--self-test` still works if it is
+   somehow missing: the fallback then reports the first listed version instead
+   of guessing. */
+let semver;
+try {
+  semver = (await import('semver')).default;
+} catch {
+  semver = undefined;
+}
 
 const SOURCES = [
   { id: 1, name: 'cdn.dsh.so/market', url: 'https://cdn.dsh.so/market/index.json', kind: 'auto' },
@@ -22,9 +35,23 @@ const SOURCES = [
 
 function pickVersion(entry) {
   const v = entry?.versions;
-  if (Array.isArray(v)) return v[0]?.version ?? (typeof v[0] === 'string' ? v[0] : null);
-  if (v && typeof v === 'object') return Object.keys(v)[0] ?? null;
-  return null;
+  if (v === undefined || v === null) return null;
+  /* Highest SemVer, not `versions[0]`.
+     Every index sampled on 2026-12-02 happened to list newest-first, but that
+     ordering is nowhere documented and is not this project's contract: one
+     index re-sorting its array would have reported "outdated" for a version
+     that was in fact the newest listed. Comparing versions is the only form of
+     the check that does not depend on someone else's sort order. */
+  const values = Array.isArray(v)
+    ? v.map((item) => (typeof item === 'string' ? item : item?.version)).filter(Boolean)
+    : Object.keys(v);
+  if (values.length === 0) return null;
+  if (typeof semver === 'undefined' || !values.every((x) => semver.valid(x))) {
+    // Unparseable tags (a date-based scheme, a prerelease oddity): fall back to
+    // the first entry rather than silently claiming a version.
+    return values[0] ?? null;
+  }
+  return values.reduce((best, x) => (semver.gt(x, best) ? x : best));
 }
 
 /** 纯判定函数，供联网复核与 self-test 共用。 */
@@ -39,24 +66,44 @@ function classify(entry, latest) {
 function selfTest() {
   const latest = '1.0.6';
   const cases = [
-    [{ versions: [{ version: '1.0.6' }] }, 'listed@1.0.6', true],
-    [{ versions: [{ version: '1.0.5' }] }, 'outdated@1.0.5', false],
-    [null, 'absent', false],
+    [{ versions: [{ version: '1.0.6' }] }, 'listed@1.0.6', true, 'single version'],
+    [{ versions: [{ version: '1.0.5' }] }, 'outdated@1.0.5', false, 'one behind'],
+    [null, 'absent', false, 'not listed'],
+    /* The ordering cases: the same content must classify identically whether
+       the index lists it newest-first, oldest-first or unordered. */
+    [{ versions: [{ version: '1.0.6' }, { version: '1.0.5' }] }, 'listed@1.0.6', true, 'newest first'],
+    [{ versions: [{ version: '1.0.5' }, { version: '1.0.6' }] }, 'listed@1.0.6', true, 'oldest first'],
+    [{ versions: [{ version: '1.0.4' }, { version: '1.0.6' }, { version: '1.0.5' }] }, 'listed@1.0.6', true, 'unordered'],
+    [{ versions: ['1.0.5', '1.0.6'] }, 'listed@1.0.6', true, 'bare strings'],
+    [{ versions: { '1.0.6': {} } }, 'listed@1.0.6', true, 'object map'],
+    [{ versions: [] }, 'listed@?', false, 'empty list'],
   ];
-  for (const [entry, expectState, expectOk] of cases) {
+  let failed = 0;
+  for (const [entry, expectState, expectOk, label] of cases) {
     const r = classify(entry, latest);
     if (r.state !== expectState || r.ok !== expectOk) {
-      console.error(`self-test FAIL: expected ${expectState}/${expectOk}, got ${r.state}/${r.ok}`);
-      process.exit(1);
+      console.error(`self-test FAIL (${label}): expected ${expectState}/${expectOk}, got ${r.state}/${r.ok}`);
+      failed += 1;
     }
   }
   // 注入式：strict 必须能抓到 absent 与 outdated
   const results = cases.map(([entry]) => classify(entry, latest));
   if (!results.some((r) => !r.ok)) {
     console.error('self-test FAIL: injected failures not detected');
+    failed += 1;
+  }
+  // 注入式：判定必须对一份"顺序颠倒但内容正确"的索引给出相同结论。
+  const ordered = classify({ versions: [{ version: '1.0.6' }, { version: '1.0.5' }] }, latest);
+  const reversed = classify({ versions: [{ version: '1.0.5' }, { version: '1.0.6' }] }, latest);
+  if (ordered.state !== reversed.state) {
+    console.error(`self-test FAIL: ordering changed the verdict (${ordered.state} vs ${reversed.state})`);
+    failed += 1;
+  }
+  if (failed > 0) {
+    console.error(`self-test: ${failed} case(s) failed`);
     process.exit(1);
   }
-  console.log('self-test: 3/3 passed, strict would flag 2/3 as not-ok');
+  console.log(`self-test: ${cases.length} classify cases + 2 injection checks passed`);
   process.exit(0);
 }
 

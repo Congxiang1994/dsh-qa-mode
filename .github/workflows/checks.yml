@@ -16,9 +16,17 @@ jobs:
           # 24 for `zlib.zstdDecompressSync`, which the behavioural verifier uses
           # to read a session log. It exists from 22.15 on, but pinning the major
           # keeps this workflow independent of which 22.x the runner ships.
+          # `engines.node` in package.json states the same floor.
           node-version: '24'
-      - run: npm install --no-audit --no-fund
+          cache: npm
+      # `npm ci` rather than `npm install`: the lockfile is committed, and CI
+      # must test the dependency set a contributor actually gets, not a fresh
+      # resolution that could drift from it.
+      - run: npm ci --no-audit --no-fund
       - run: npm run check
       # The verifier cannot audit a real session in CI (there is none), but its
       # self-test proves the assertions still reject a broken composition.
       - run: node scripts/verify-session.mjs --self-test
+      # Same reasoning for the index checker: no network dependency in CI, but
+      # the classification logic (including array ordering) is proven offline.
+      - run: node scripts/check-indexes.mjs --self-test

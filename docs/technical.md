@@ -8,11 +8,13 @@
 
 | 措施 | 做了什么 | 效果 |
 |---|---|---|
-| 完整人格 | `persona.complete: true`，不再继承编码 Agent 的交付物指引、文件引用规则、checkout 路径与 GUI URL | 系统提示词 **6.1 K → ~1.2 K** 字符 |
+| 完整人格 | `persona.complete: true`，不再继承编码 Agent 的交付物指引、文件引用规则、checkout 路径与 GUI URL | 系统提示词 **8286 → 653** 字符（实测） |
 | 并发检索 | 提示词要求把独立检索放进同一条回复并发发起；`searchMaxQueries: 10` 允许一次调用覆盖多个子事实 | 多个子问题不再逐轮串行，总耗时由最慢的一路决定而非各路相加 |
-| 检索收紧 | 一次检索 5 条、每条摘要 400 字符 | 单次检索输出 **~8 K → ~2 K** 字符 |
+| 检索收紧 | 一次检索 8 条、每条摘要 400 字符 | 单次检索输出压到 ~3 K 字符（默认是 10 条 × 800） |
 | 抓取收紧 | `fetchMaxOutputChars: 60000`、`fetchTimeoutMs: 45000` | 单页上限从 ~5 万 token 降到 ~1.5 万，且适配分层抓取的超时 |
 | 结果裁剪 | 挂上 `tool-result-pruner`（阈值 8 KB，保留首尾） | 超长网页正文不再原样驻留并逐轮重发 |
+
+> 检索条数 2026-12-02 从 5 提到 8：一次调用可以传 10 个 query，结果按轮询合并后再统一截断，5 条意味着 10 个子问题共用 5 个来源，平均每个问题不到 1 条，多 query 的收益被结果上限吃掉了。8 条让它在 3 KB 左右，仍远低于默认的 10 条 × 800 字符。
 
 ## 并发的边界
 
@@ -30,14 +32,18 @@ DSH 的工具执行器本来就用滚动池并发执行同一批工具调用（�
 
 ## 工具数量实测
 
+下表由 `npm run measure` 读本机真实会话生成，不是估算。复现方式见[开发方式](development.md#数字怎么来的)。
+
 | 场景 | 工具数 | 工具 schema | 系统提示词 |
 |---|---|---|---|
-| 标准模式 | 44 | 42.1 KB | — |
-| 问答模式（装了 `dsh-free-search`） | 17 | 11.7 KB | 1.2 K 字符 |
-| 问答模式（未装 `dsh-free-search`） | 8 | 2.0 KB | 1.2 K 字符 |
-| 问答模式（只留 7 个工具） | 7 | 3.3 KB | 1.2 K 字符 |
+| 标准模式 | 44 | 39.66 KB | 8286 字符 |
+| 问答模式（装了 `dsh-free-search`，默认） | 17 | 11.15 KB | 653 字符 |
+| 问答模式（关掉全部 9 个免费检索工具） | 8 | 4.26 KB | 653 字符 |
+| 问答模式（只留 `advanced_search`/`research`/`weather`） | 11 | 6.54 KB | 653 字符 |
 
-17 个的构成：本插件只声明 4 个（`read`、`read_image`、`web_search`、`web_fetch`）；其余 9 个是 `dsh-free-search` 注册到 Host 层的工具（`research`、`advanced_search` 等），4 个来自宿主（`working_directory`、`sidebar_open` 等）。未装免费搜索时实测为 8 个：本插件的 4 个，加上宿主的 `create_worktree`、`load_workspace_dependencies`、`sidebar_open`、`working_directory`。
+17 个的构成：本插件只声明 4 个（`read`、`read_image`、`web_search`、`web_fetch`，合计 1.36 KB）；9 个是 `dsh-free-search` 注册到 Host 层的工具（7.06 KB）；4 个来自宿主（`create_worktree`、`load_workspace_dependencies`、`sidebar_open`、`working_directory`，合计 2.90 KB）。
+
+**注意 8 个那一行是下限，不是"未装免费搜索"的数字**：那 4 个宿主工具无论装不装免费搜索都在，光它们就占 2.90 KB，比本插件自己声明的 4 个工具大一倍。任何真实 profile 都到不了"2.0 KB"。
 
 ## 还能更省：关掉用不上的检索工具
 
@@ -56,4 +62,4 @@ DSH 的工具执行器本来就用滚动池并发执行同一批工具调用（�
 | `video_search` | 可关 | 问答很少需要视频结果 |
 | `domain_search` | 可关 | 垂直源直查，专业场景才用 |
 
-实测只留 7 个工具时 schema 为 3.3 KB，比 17 个的 11.7 KB 再省 72%。
+关掉全部 9 个后是 8 个工具 / 4.26 KB，比默认 17 个 / 11.15 KB 再省 62%；只保留 `advanced_search`、`research`、`weather` 三个时是 11 个 / 6.54 KB，省 41%，通常是收益和能力的平衡点。
