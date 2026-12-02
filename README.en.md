@@ -118,3 +118,7 @@ That is why this is deliberately left open.
 ## License
 
 [MIT](LICENSE) · maintained by [Congxiang1994](https://github.com/Congxiang1994)
+
+---
+
+If this mode genuinely saves you some context, a [star on the repo](https://github.com/Congxiang1994/dsh-qa-mode) helps more DSH users find it.

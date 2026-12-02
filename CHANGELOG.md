@@ -5,6 +5,12 @@ this is a plugin bundle, so the version tracks the declaration and the docs that
 
 ## [Unreleased]
 
+## [1.1.2] — 2026-12-02
+
+- Both READMEs close with one line pointing at the repository's star button.
+  It sits below the license behind a rule, so it reads as a footnote rather
+  than a call to action competing with the content.
+
 ## [1.1.1] — 2026-12-02
 
 The README was rewritten as the project's front door: fewer words, two figures

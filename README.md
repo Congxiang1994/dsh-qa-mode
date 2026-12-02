@@ -102,3 +102,7 @@ dsh plugin --profile <你的 profile> add dsh-qa-mode
 ## 许可
 
 [MIT](LICENSE) · 由 [Congxiang1994](https://github.com/Congxiang1994) 维护
+
+---
+
+如果这个模式确实帮你省下了上下文，[给项目点个 Star](https://github.com/Congxiang1994/dsh-qa-mode) 就好——能让更多 DSH 用户找到它。
