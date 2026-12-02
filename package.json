@@ -44,7 +44,8 @@
     "verify": "node scripts/verify-session.mjs",
     "measure": "node scripts/measure.mjs",
     "release": "./scripts/release.sh",
-    "prepublishOnly": "node scripts/validate.mjs"
+    "prepublishOnly": "node scripts/validate.mjs",
+    "stats": "node scripts/stats.mjs"
   },
   "engines": {
     "node": ">=22.15",

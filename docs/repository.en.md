@@ -26,6 +26,7 @@ dsh-qa-mode/
 │   ├── validate.mjs          # manifest + patch + locale + icon + files/engines + doc references + verbatim prompt
 │   ├── verify-session.mjs    # behavioural check against a real session log
 │   ├── measure.mjs           # the source of the numbers: tools, schema bytes, prompt chars
+│   ├── stats.mjs             # usage tracking: download counts, judged real vs mirror noise
 │   ├── check-indexes.mjs     # recheck the five plugin indexes and their versions
 │   ├── release.sh            # full release: check -> bump -> check -> commit/tag/push -> npm -> verify -> mirror -> indexes
 │   └── publish.sh            # npm only (no commit, no verification)

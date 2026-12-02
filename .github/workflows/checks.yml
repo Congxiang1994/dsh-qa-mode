@@ -30,3 +30,6 @@ jobs:
       # Same reasoning for the index checker: no network dependency in CI, but
       # the classification logic (including array ordering) is proven offline.
       - run: node scripts/check-indexes.mjs --self-test
+      # The download tracker's judgement is pure logic; its self-test proves the
+      # real-users and mirror-noise verdicts actually differ, offline.
+      - run: node scripts/stats.mjs --self-test

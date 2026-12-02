@@ -7,9 +7,10 @@ npm install
 npm run check     # declaration checks: manifest, patch rows, preset plugins, locale, icon, doc references and verbatim prompt
 npm run verify    # behavioural check: reads the newest Q&A session for tools, prompt and request budgets
 npm run measure   # where the numbers come from: prints tools, schema bytes and prompt characters from a real session
+npm run stats     # usage tracking: captures download counts and judges whether they are real or mirror noise
 ```
 
-All three exit non-zero on failure.
+All four exit non-zero on failure.
 
 ## Three layers of validation
 
@@ -37,6 +38,50 @@ npm run measure
 It reads real local session logs (not static estimation) and prints a table attributed by preset. Request size is not a property of the declaration — it is what the host assembled: host-registered tools, whichever search plugins are installed, and the model name interpolated into `{{model}}` all change it. A number typed into a document therefore drifts; a measurement script makes it reproducible.
 
 After editing `cordis.patch.yml`, re-run `npm run measure` and copy the new figures into the README and `docs/technical*.md`.
+
+## Tracking usage
+
+```sh
+npm run stats              # capture one snapshot, append to history, print the verdict
+npm run stats -- --report  # read the trend from history, no network
+npm run stats -- --json    # machine-readable
+```
+
+**Do not trust npm's download count directly.** Mirrors, package indexes and
+dependency-analysis services fetch every version's tarball, and each fetch is
+counted. The result is "every version downloaded about equally" — a healthy
+looking number with no real users behind it.
+
+So the script records the total *and* the shape of the version distribution:
+
+| Metric | Meaning | Real users | Mirror noise |
+|---|---|---|---|
+| header share | share of the week's downloads held by the reference version | high (>=35%) | low (<=20%) |
+| cv | coefficient of variation across versions | large (>0.35) | small (<0.35) |
+
+The thresholds come from measurements on 2026-12-02:
+
+| Package | Weekly | Versions | cv | Header share | Actually |
+|---|---|---|---|---|---|
+| dsh-qa-mode | 2161 | 12 | **0.076** | **10%** | mirror noise |
+| dsh-nexttavern | 808 | 5 | 1.471 | 77% | real users |
+| dsh-preset-enhance | 884 | 24 | 2.500 | 48% | real users |
+| dsh-better-sidebar | 68414 | 46 | 4.661 | 69% | real users |
+
+This plugin's downloads once sat between 160 and 216 for *every* version,
+including `0.0.0-stage` — a placeholder that existed for 77 seconds — which
+recorded 159 downloads. That is a mirror walking the version matrix, not people.
+
+History lives in `~/.dsh/memory/projects/dsh-qa-mode-stats.jsonl`: project
+operational data, kept out of the public repo, and outside the working tree so
+`release.sh`'s clean-tree gate still passes. Re-running on the same day replaces
+that day's row rather than appending a duplicate. Override with
+`--history <path>` or `STATS_HISTORY`.
+
+**The verdict is a heuristic, not proof.** One snapshot is weak evidence; a
+two-week trend is not. A persistently low header share with cv around 0.0x means
+those downloads are not people; a header share that jumps toward the newest
+version means real installs began.
 
 ## Injected self-tests
 

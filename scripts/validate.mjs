@@ -350,6 +350,14 @@ check(statSync(join(root, 'scripts/measure.mjs'), { throwIfNoEntry: false })?.is
 check(pkg.scripts?.measure === 'node scripts/measure.mjs',
   'package.json scripts.measure must run scripts/measure.mjs')
 
+/* The stats tracker is what keeps "did anyone actually install this?" an
+   answerable question; losing its npm entry would hide it behind a path nobody
+   remembers. */
+check(statSync(join(root, 'scripts/stats.mjs'), { throwIfNoEntry: false })?.isFile() === true,
+  'scripts/stats.mjs must exist (it tracks download counts and judges whether they are real)')
+check(pkg.scripts?.stats === 'node scripts/stats.mjs',
+  'package.json scripts.stats must run scripts/stats.mjs')
+
 /* Publishing must not be able to skip validation: `npm publish` runs this hook,
    and `scripts/publish.sh` shells out to npm publish, so both paths covered. */
 check(typeof pkg.scripts?.prepublishOnly === 'string' && pkg.scripts.prepublishOnly.includes('validate.mjs'),

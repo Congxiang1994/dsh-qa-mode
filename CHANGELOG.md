@@ -5,6 +5,39 @@ this is a plugin bundle, so the version tracks the declaration and the docs that
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-02
+
+Adds usage tracking, and with it an honest answer to "is anyone actually using
+this?" The npm download count cannot answer that on its own.
+
+### Added
+
+- **`npm run stats`** records download counts and judges whether they are real.
+  Mirrors, package indexes and dependency-analysis services fetch every version's
+  tarball, and npm counts each fetch; the tell is that downloads come out roughly
+  equal across *all* versions, including ones nobody would deliberately install.
+  The script measures two things that distinguish the two shapes — the header
+  version's share of the week, and the coefficient of variation across versions —
+  and says "unclear" when neither is conclusive rather than guessing.
+- `--report` reads the accumulated trend without touching the network, `--json`
+  emits one snapshot for scripting, `--self-test` proves the verdicts differ on
+  synthetic real and mirror distributions (including a case where scaling every
+  count by 100 must not change the verdict, since the judgement looks at shape,
+  not volume).
+- History is written to `~/.dsh/memory/projects/dsh-qa-mode-stats.jsonl`:
+  operational data stays out of the public repo and outside the working tree, so
+  `release.sh`'s clean-tree gate still passes. Same-day re-runs replace the row.
+- GitHub star count is captured alongside, because stars are the one signal a
+  mirror cannot inflate.
+
+### Changed
+
+- Documented in both development docs, with the measured comparison that sets the
+  thresholds: this package measured cv 0.076 and a 10% header share (mirror
+  noise), against 1.471/77%, 2.500/48% and 4.661/69% for three packages with real
+  users.
+- CI runs the stats self-test.
+
 ## [1.1.2] — 2026-12-02
 
 - Both READMEs close with one line pointing at the repository's star button.

@@ -26,6 +26,7 @@ dsh-qa-mode/
 │   ├── validate.mjs          # 校验 manifest + patch + locale + icon + files/engines + 文档引用 + 提示词原文
 │   ├── verify-session.mjs    # 行为校验：读真实会话日志，验证工具集、提示词与请求预算
 │   ├── measure.mjs           # 数字来源：读真实会话，打印工具数 / schema 字节 / 提示词字符
+│   ├── stats.mjs             # 使用量追踪：抓下载数并判断是真人还是镜像噪声
 │   ├── check-indexes.mjs     # 复核五个插件索引源的收录与版本
 │   ├── release.sh            # 一条命令发版：校验 → bump → 再校验 → 提交打 tag 推送 → npm 发布 → 验活 → 同步镜像 → 索引复核
 │   └── publish.sh            # 只发 npm（不提交、不验活），日常手动用
