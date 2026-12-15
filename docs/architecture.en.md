@@ -74,7 +74,7 @@ Rules:
 
 ## Requirements
 
-- DSH `>=0.2.2-rc.3 <0.3.0-0` (declared in `engines.dsh`; the 0.3 line is untested)
+- DSH `>=0.2.2-rc.3 <0.3.0-0 || >=0.3.0-rc.2 <0.4.0-0` (declared in `engines.dsh`; 0.3.0-rc.2 reverified, the 0.4 line is untested)
 - The host composition must mount `dsh-tool-web`, `dsh-tool-fs`, `dsh-persona`, `dsh-time-context`, `dsh-compaction-basic`, `dsh-command-compact` and `dsh-compaction-tool-result-pruner`
 - Every shipped Web and Desktop profile satisfies this
 

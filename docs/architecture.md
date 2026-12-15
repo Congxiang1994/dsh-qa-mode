@@ -62,7 +62,7 @@ DSH 的模式下拉默认有四个：标准、PTC、极简、创造。本插件�
 
 ## 要求
 
-- DSH `>=0.2.2-rc.3 <0.3.0-0`（写在 `engines.dsh`；0.3 线未验证，不宣称兼容）
+- DSH `>=0.2.2-rc.3 <0.3.0-0 || >=0.3.0-rc.2 <0.4.0-0`（写在 `engines.dsh`；0.3.0-rc.2 已复验，0.4 线未验证）
 - 宿主组合需挂载：`dsh-tool-web`、`dsh-tool-fs`、`dsh-persona`、`dsh-time-context`、`dsh-compaction-basic`、`dsh-command-compact`、`dsh-compaction-tool-result-pruner`
 - 官方 Web / Desktop profile 默认全部满足
 

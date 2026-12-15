@@ -323,16 +323,17 @@ if (semver.validRange(nodeRange) !== null) {
     `engines.node must floor at >=22.15 (got ${nodeRange}): the verifier needs zlib.zstdDecompressSync`)
 }
 
-/* The corpus this preset was verified against. A `>=0.2.2-rc.3 <0.4.0-0` range
-   claims compatibility with a whole unreleased minor line whose preset schema
-   and tool-web config keys this project has never seen; narrowing to the stable
-   line is the honest claim. */
+/* The corpus this preset was verified against: 0.2.2-rc.5 for the original
+   row set, and 0.3.0-rc.2 after rechecking every mounted package's config
+   schema. The 0.4 line is untested and must stay unclaimed. */
 if (semver.validRange(dshRange) !== null) {
   const floor = semver.minVersion(dshRange)
   check(floor !== null && semver.gte(floor, '0.2.2-rc.3'),
     `engines.dsh must floor at >=0.2.2-rc.3 (got ${dshRange})`)
-  check(semver.validRange(`${dshRange} 0.3.0`) === null || !semver.satisfies('0.3.0', dshRange),
-    `engines.dsh must not claim the untested 0.3 line (got ${dshRange})`)
+  check(semver.satisfies('0.2.2-rc.5', dshRange) && semver.satisfies('0.3.0-rc.2', dshRange),
+    `engines.dsh must accept the verified runtimes 0.2.2-rc.5 and 0.3.0-rc.2 (got ${dshRange})`)
+  check(semver.validRange(`${dshRange} 0.4.0`) === null || !semver.satisfies('0.4.0', dshRange),
+    `engines.dsh must not claim the untested 0.4 line (got ${dshRange})`)
 }
 
 /* The behavioural verifier is part of the release: it is what proves the

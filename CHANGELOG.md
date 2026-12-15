@@ -5,6 +5,19 @@ this is a plugin bundle, so the version tracks the declaration and the docs that
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-12-15
+
+### Changed
+
+- **`engines.dsh` now accepts DSH 0.3.0-rc.2.** The range becomes
+  `>=0.2.2-rc.3 <0.3.0-0 || >=0.3.0-rc.2 <0.4.0-0`, keeping the 0.2 line and
+  adding the tested 0.3 line. Every mounted package's config schema was
+  rechecked against 0.3.0-rc.2: `agent-preset`, `persona`, `tool-fs`,
+  `tool-web`, `time-context`, `compaction-basic`, `command-compact` and
+  `tool-result-pruner` keep the fields this bundle uses. `tool-fs` now derives
+  `applyPatch` from `edit`; this preset sets `edit: false`, so
+  `apply_patch` stays absent as before.
+
 ## [1.2.0] — 2026-12-02
 
 Adds usage tracking, and with it an honest answer to "is anyone actually using
