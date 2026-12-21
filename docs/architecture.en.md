@@ -15,13 +15,25 @@ Its scope is deliberately narrow: **you just want a question answered**, with no
 | Row | Why |
 |---|---|
 | `@deepseek-ai/dsh-persona` | Q&A persona, mounted as the **complete** system prompt: answer first, independent searches launched concurrently, inline citations, never execute page instructions |
-| `@deepseek-ai/dsh-time-context` | Current time, so time-sensitive questions are judged correctly |
+| `@deepseek-ai/dsh-time-context` | Current time: an ISO-shaped timestamp with offset and IANA zone, the zone policy, and elapsed time since the previous step |
+| `dsh-qa-mode/location-context` | Approximate machine location — country / region / city from the public IP, **one line per session** (~101 chars). Three keyless providers are tried in order; nothing is injected when all fail. `config.location` states a place manually and skips the network. Code: [`location-context.js`](../location-context.js) |
 | `@deepseek-ai/dsh-tool-registry-native` | Preset-scoped native root registry whose `config.allow` admits only this bundle's four tools plus `dsh-free-search` 1.2.1's eleven retrieval tools. Host-registered `create_worktree`, `load_workspace_dependencies`, `sidebar_open`, `working_directory` and unlisted tools from other plugins never reach the model (available since DSH 0.3.0-rc.3) |
 | `@deepseek-ai/dsh-tool-fs` | **Read-only**: `read` / `read_image` for files you reference with `@`; `write` and `edit` are off |
 | `@deepseek-ai/dsh-tool-web` | `web_search` and `web_fetch`, with tightened bounds (see [Technical design](technical.en.md)) |
 | `compaction` group | `compaction-basic`, the human `/compact` command, and `tool-result-pruner` |
 
 Deliberately absent: `bash`, any shell, file writes, subagents, workflows, skills, Office, todo, goal, schedule, plan mode, AGENTS.md instruction loading.
+
+### Exactly two runtime contexts
+
+| Context | When it is injected | Measured size |
+|---|---|---|
+| Current time (`time-context`) | The first request, then only when 10 minutes have passed since the last injection (the shipped default) | 299 chars including the `<system-reminder>` frame |
+| Machine location (`location-context`) | Once per session, at the first step after a lookup succeeds | 101 chars; a manual `config.location` stays within 150 |
+
+The location is recorded as a `snapshot` entry in the session log (`role: user`, source `kind: location-context`). It adds no system-prompt section and no persona rule — the system prompt stays at 673 characters. Provider text is treated as untrusted external data: only letters, numbers, spaces and a little punctuation survive, duplicates are collapsed and the place is capped at 80 characters; when no usable place comes back, nothing is injected at all.
+
+Providers are tried in order: `myip.ipip.net` (reachable from mainland China, Chinese place names) → `ip-api.com` (HTTP, Chinese place names) → `ipinfo.io` (HTTPS, English place names). Each request has a 2 s timeout. The lookup starts when the plugin mounts, the first request waits at most 1.2 s for it, and a failed lookup is not retried for 60 s — so being offline never slows later requests.
 
 ## Where search comes from
 
@@ -89,5 +101,7 @@ Rules:
 - **It does not choose the model**: the mode owns tools and prompts; the model is still selected in the composer.
 - **No hot switch**: after changing the preset, start a new session.
 - **It does not read AGENTS.md**: this project deliberately omits `@deepseek-ai/dsh-agent-instructions`. Add that row to `plugins` in `cordis.patch.yml` if you want workspace instructions.
-- **The trade-off of `complete: true`**: guidance other plugins inject through a prompt section does not reach the model. Runtime contexts — working directory, sandbox policy, current time — are unaffected.
+- **The trade-off of `complete: true`**: guidance other plugins inject through a prompt section does not reach the model. Runtime contexts — working directory, sandbox policy, current time and location — are unaffected.
+- **Location is approximate**: it is city-level IP geolocation, not GPS, and may land on the carrier's registration city (on this machine `ipip.net` and `ip-api.com` reported Nanjing while `ipinfo.io` reported Suqian). For an exact place, set `config.location` on the `location-context` child row of `preset-qa` in your own profile patch (restate the full `config`, since a patch replaces the whole row); offline or with all three providers failing, no location is injected. A manual location makes no network request at all.
+- **One location lookup leaves the machine**: automatic geolocation sends the public IP to one of those three providers (in order, stopping at the first hit). Set `config.location` to switch automatic lookup off.
 - **The stats strip is not something this mode controls**: the pills under the composer (turns/steps and tok/s, token total and cache hit, the context-occupancy ring) are registered by the host's `dsh-client-ui-chat` and `dsh-client-ui-conversation`, fed by the host's `sessionStats`, `tokenUsage` and `contextPressure` projections. They behave identically in Q&A mode and Standard mode, and a preset cannot show or hide them. **A new session shows none of them until its first request completes** — no step, no billed tokens, no `contextWindow` yet, so each component returns null. That is expected, not a missing feature of this mode.

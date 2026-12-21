@@ -12,6 +12,8 @@
  *   - the read-only tools are present and every mutating/delegating tool is
  *     absent;
  *   - the persona rules reached the model;
+ *   - the two runtime contexts reached the log: the clock (time-context) and
+ *     the one-line machine location (location-context), each within its budget;
  *   - the request stayed inside the token budget the preset is tuned for.
  *
  * Usage:
@@ -89,6 +91,21 @@ const BUDGETS = {
   systemPromptChars: 900,
   toolSchemaBytes: 11300,
   toolCount: 16,
+  timeContextChars: 340,
+  locationContextChars: 150,
+}
+
+/**
+ * Last measured against DSH 0.3.0-rc.4 + dsh-free-search 1.2.1 (`npm run
+ * measure`): the time reminder is 299 framed chars, the location reminder 101.
+ * The self-test asserts the budgets never drop below these values.
+ */
+const MEASURED = {
+  systemPromptChars: 673,
+  toolSchemaBytes: 10269,
+  toolCount: 15,
+  timeContextChars: 299,
+  locationContextChars: 101,
 }
 
 /**
@@ -149,6 +166,24 @@ export function audit(entry, { patchedAt } = {}) {
     }
     if (names.length > BUDGETS.toolCount) {
       failures.push(`${names.length} tools, budget ${BUDGETS.toolCount}`)
+    }
+  }
+
+  if (!stale) {
+    const contexts = entry.contexts
+    if (contexts === undefined) {
+      failures.push('no runtime context recorded: expected time-context and location-context reminders')
+    } else {
+      for (const [key, label] of [['time', 'time-context'], ['location', 'location-context']]) {
+        const seen = contexts[key]?.count ?? 0
+        const worst = contexts[key]?.maxChars ?? 0
+        if (seen === 0) failures.push(`${label} reminder is missing from the session log`)
+        const budget = key === 'time' ? BUDGETS.timeContextChars : BUDGETS.locationContextChars
+        if (worst > budget) {
+          failures.push(`${label} reminder is ${worst} chars, budget ${budget}`)
+        }
+      }
+      notes.push(`contexts: time ${contexts.time?.count ?? 0}×${contexts.time?.maxChars ?? 0} chars, location ${contexts.location?.count ?? 0}×${contexts.location?.maxChars ?? 0} chars`)
     }
   }
 
@@ -245,6 +280,30 @@ function systemPromptOf(message) {
   return content.map(block => typeof block?.text === 'string' ? block.text : '').join('\n')
 }
 
+/**
+ * Size the two injected runtime contexts by their durable message source.
+ * A missing location-context or time-context kind means the plugin never
+ * reached the model, which is exactly what this verifier exists to catch.
+ */
+function contextStats(rows) {
+  const stats = {
+    time: { count: 0, maxChars: 0 },
+    location: { count: 0, maxChars: 0 },
+  }
+  for (const row of rows) {
+    if (row.type !== 'user/message') continue
+    const kind = row.data?.source?.kind
+    const key = kind === 'time-context' ? 'time' : kind === 'location-context' ? 'location' : undefined
+    if (key === undefined) continue
+    const text = Array.isArray(row.data?.content)
+      ? row.data.content.map(block => typeof block?.text === 'string' ? block.text : '').join('\n')
+      : ''
+    stats[key].count += 1
+    stats[key].maxChars = Math.max(stats[key].maxChars, text.length)
+  }
+  return stats
+}
+
 /** Parse one session log into the fields {@link audit} reads. */
 function readSession(file) {
   const rows = decompressLog(readFileSync(file))
@@ -277,6 +336,7 @@ function readSession(file) {
     createdAt: header?.createdAt,
     tools: request?.data?.header?.tools,
     systemPrompt: systemPromptOf(system?.data?.message),
+    contexts: contextStats(rows),
   }
 }
 
@@ -291,6 +351,10 @@ function selfTest() {
     createdAt: 2,
     tools: REQUIRED_TOOLS.map(name => ({ name })),
     systemPrompt: REQUIRED_PROMPT_PHRASES.join(' / '),
+    contexts: {
+      time: { count: 1, maxChars: MEASURED.timeContextChars },
+      location: { count: 1, maxChars: MEASURED.locationContextChars },
+    },
   }
   const cases = [
     { name: 'a valid session', entry: good, expect: 0 },
@@ -304,6 +368,27 @@ function selfTest() {
     { name: 'a missing read tool', entry: { ...good, tools: [{ name: 'web_search' }] }, expect: 1 },
     { name: 'a lost persona rule', entry: { ...good, systemPrompt: '结论先行' }, expect: 1 },
     { name: 'no request at all', entry: { ...good, tools: undefined }, expect: 1 },
+    { name: 'no runtime context', entry: { ...good, contexts: undefined }, expect: 1 },
+    {
+      name: 'a missing time reminder',
+      entry: { ...good, contexts: { ...good.contexts, time: { count: 0, maxChars: 0 } } },
+      expect: 1,
+    },
+    {
+      name: 'a missing location reminder',
+      entry: { ...good, contexts: { ...good.contexts, location: { count: 0, maxChars: 0 } } },
+      expect: 1,
+    },
+    {
+      name: 'a bloated time reminder',
+      entry: { ...good, contexts: { ...good.contexts, time: { count: 1, maxChars: BUDGETS.timeContextChars + 1 } } },
+      expect: 1,
+    },
+    {
+      name: 'a bloated location reminder',
+      entry: { ...good, contexts: { ...good.contexts, location: { count: 1, maxChars: BUDGETS.locationContextChars + 1 } } },
+      expect: 1,
+    },
     {
       name: 'a bloated prompt',
       entry: { ...good, systemPrompt: `${REQUIRED_PROMPT_PHRASES.join(' ')}${'x'.repeat(BUDGETS.systemPromptChars)}` },
@@ -368,8 +453,7 @@ function selfTest() {
   /* Budgets must actually bite. The fixtures above are sized from BUDGETS, so a
      ceiling raised past the real composition would still pass them; assert the
      shipped composition stays under it instead. */
-  const measured = { systemPromptChars: 673, toolSchemaBytes: 10269, toolCount: 15 }
-  for (const [field, value] of Object.entries(measured)) {
+  for (const [field, value] of Object.entries(MEASURED)) {
     if (value > BUDGETS[field]) {
       console.error(`  FAIL  budget ${field} is ${BUDGETS[field]}, below the measured ${value}; it no longer guards anything`)
       failed += 1
@@ -382,7 +466,7 @@ function selfTest() {
     console.error(`verify-session: ${failed} self-test case(s) did not behave as documented`)
     process.exit(1)
   }
-  console.log(`verify-session: ${cases.length + attributions.length + Object.keys(measured).length} self-test cases behaved as documented`)
+  console.log(`verify-session: ${cases.length + attributions.length + Object.keys(MEASURED).length} self-test cases behaved as documented`)
 }
 
 function main(argv) {

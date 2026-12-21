@@ -68,6 +68,19 @@ Not a smaller model — a shorter request, plus three concrete things:
   in one reply, and one call can carry several queries. Total wait tracks the
   slowest leg, not their sum.
 
+## Just enough context
+
+- **Current time** — the shipped `@deepseek-ai/dsh-time-context`: timestamp, time
+  zone and elapsed time since the previous message, at most once every 10
+  minutes by default (299 chars).
+- **Machine location** — this bundle injects one line per session: country /
+  region / city from the public IP, about 101 chars, and nothing when the
+  lookup fails. To pin an exact place, set `config.location` on the
+  `location-context` row and automatic lookup stops making network calls.
+
+Both are runtime contexts: the system prompt stays at 673 chars and the tool
+schemas are unchanged.
+
 ## Install
 
 ```sh
@@ -111,6 +124,10 @@ and do not affect loading.
   `tool-registry-native.allow` or switch back to Standard to use it.
 - **It does not read AGENTS.md.** Omitted on purpose, saving a few thousand
   characters per request.
+- **Location is approximate.** It is city-level IP geolocation, not GPS, and may
+  land on the carrier's registration city; when all three keyless providers
+  (ipip.net / ip-api.com / ipinfo.io) fail, nothing is injected. Automatic
+  geolocation sends the public IP to one of them.
 - **The mode name does not follow the UI language.** `问答模式` is a plain string
   carried by the preset and reads the same under an English UI.
 - **The stats strip is the host's.** The turn count, token total and context ring
@@ -123,7 +140,7 @@ and do not affect loading.
 |---|---|
 | [Architecture](docs/architecture.en.md) | what is mounted, what is not, the prompt, where search comes from |
 | [Technical design](docs/technical.en.md) | how request size comes down, the concurrency boundary, going further |
-| [Development](docs/development.en.md) | three layers of validation, how the numbers are measured, injected self-tests |
+| [Development](docs/development.en.md) | four layers of validation, how the numbers are measured, injected self-tests |
 | [Releasing](docs/release.en.md) | one-command release, the five indexes, local sync |
 | [Repository layout](docs/repository.en.md) | directory tree and file roles |
 

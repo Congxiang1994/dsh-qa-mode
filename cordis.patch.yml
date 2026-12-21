@@ -70,6 +70,20 @@
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
 
+          # Compact machine location, once per session: country / region /
+          # city from the machine's public IP, resolved by this bundle's own
+          # small host plugin (`location-context.js`). The clock above comes
+          # from the official time-context row; this row only adds the place,
+          # as one ~110-character user-role <system-reminder> line in a new
+          # session, and adds nothing when the lookup fails. To skip the
+          # network and state the place yourself, give the row a config:
+          #   config:
+          #     location: 江苏省南京市
+          # Nothing else is added to the system prompt: the location arrives
+          # as runtime context, just like the clock.
+          - id: location-context
+            name: dsh-qa-mode/location-context
+
           # Native tool allow-list (DSH 0.3.0-rc.3+). A preset-scoped root
           # registry only offers the names listed here; calling anything else
           # returns UNKNOWN_TOOL. Without this row the host-registered tools

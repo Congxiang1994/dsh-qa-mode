@@ -54,6 +54,10 @@ cd "${root}"
 # the bump then only happens on a tree that already passed.
 npm_run run check || fail "bundle validation failed"
 
+# The one runtime module has its own offline unit tests; a release must not
+# publish a location-context.js whose parsing or injection contract is broken.
+npm_run test || fail "the location-context unit tests failed"
+
 # The verifier's self-test runs on every release: it needs no session of its own
 # and proves the behavioural assertions still reject a broken composition before
 # that composition is published.

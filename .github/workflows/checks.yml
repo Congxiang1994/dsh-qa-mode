@@ -24,6 +24,9 @@ jobs:
       # resolution that could drift from it.
       - run: npm ci --no-audit --no-fund
       - run: npm run check
+      # The one runtime module (location-context.js) is covered offline by
+      # node --test with a stubbed fetch; it needs no DSH runtime.
+      - run: npm test
       # The verifier cannot audit a real session in CI (there is none), but its
       # self-test proves the assertions still reject a broken composition.
       - run: node scripts/verify-session.mjs --self-test

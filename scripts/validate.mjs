@@ -8,7 +8,7 @@
  */
 import { readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parse } from 'yaml'
 import semver from 'semver'
 
@@ -64,6 +64,40 @@ const presetConfig = (Array.isArray(document) ? document : [])
   .find(row => row?.name === '@deepseek-ai/dsh-agent-preset')?.config
 const presetPlugins = Array.isArray(presetConfig?.plugins) ? presetConfig.plugins : []
 const rowOf = id => presetPlugins.find(plugin => plugin?.id === id)
+
+/* Clock and place are the two runtime contexts the mode can justify. The
+   clock is the shipped time-context row; the place is this bundle's own
+   `location-context.js`, exported as a subpath because the preset subtree
+   resolves bare specifiers from the profile that installed the bundle. The
+   row must stay config-free: a hard-coded location would be wrong on every
+   other machine, so the automatic IP lookup is the default and users can
+   override it in their own patch layer. */
+check(rowOf('time-context')?.name === '@deepseek-ai/dsh-time-context',
+  'the preset must keep the @deepseek-ai/dsh-time-context row (current time)')
+const locationRow = rowOf('location-context')
+check(locationRow?.name === 'dsh-qa-mode/location-context',
+  'the preset must mount the location row as dsh-qa-mode/location-context')
+check(locationRow?.config?.location === undefined,
+  'the location-context row must not hard-code config.location in the shipped patch')
+check(pkg.exports?.['./location-context'] === './location-context.js',
+  'package.json must export ./location-context -> ./location-context.js')
+check(Array.isArray(pkg.files) && pkg.files.includes('location-context.js'),
+  'package.json files must include location-context.js (the preset row imports it at runtime)')
+const locationFile = join(root, 'location-context.js')
+check(statSync(locationFile, { throwIfNoEntry: false })?.isFile() === true,
+  'location-context.js must exist')
+let locationModule
+try {
+  locationModule = await import(pathToFileURL(locationFile).href)
+} catch (error) {
+  check(false, `location-context.js must import cleanly: ${error.message}`)
+}
+check(locationModule?.name === 'location-context' && typeof locationModule?.apply === 'function',
+  'location-context.js must export the Cordis name and an apply() function')
+check(pkg.scripts?.test === 'node --test scripts/test-location-context.mjs',
+  'package.json scripts.test must run the location-context unit tests')
+check(statSync(join(root, 'scripts/test-location-context.mjs'), { throwIfNoEntry: false })?.isFile() === true,
+  'scripts/test-location-context.mjs must exist')
 
 /* DSH 0.3.0-rc.3+ lets a preset own a native root registry with an allow list.
    That row is what removes host-registered and third-party tools the QA mode

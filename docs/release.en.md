@@ -13,7 +13,7 @@
 The script:
 
 1. checks for a clean tree
-2. runs `npm run check` and `verify-session --self-test` — **before** touching the version
+2. runs `npm run check`, `npm test` and `verify-session --self-test` — **before** touching the version
 3. bumps the version (published versions are permanent and cannot be reused) and validates again; on failure it rolls `package.json` back
 4. commits, tags `v<version>` and pushes
 5. runs `npm publish` (`prepublishOnly` validates once more)

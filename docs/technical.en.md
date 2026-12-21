@@ -19,7 +19,7 @@ Every Q&A request carries the full tool schemas and system prompt, so each kilob
 
 DSH's tool executor already runs a batch of calls in a rolling pool (default 10 in flight), and `web_search` already fetches multiple queries concurrently before merging them. What a preset can control is whether the model **actually** groups those independent calls into one reply — the old persona's "search once, then add one more" wording was what produced the serial feel.
 
-So the change touches only the persona prompt and the query cap: no runtime code, no engine changes. A later step that depends on an earlier result (search for a URL, then fetch it) still needs separate rounds; that is a boundary, not a defect.
+So the change touches the persona prompt and the query cap, plus one small runtime plugin that only supplies the location context; engine configuration is untouched. A later step that depends on an earlier result (search for a URL, then fetch it) still needs separate rounds; that is a boundary, not a defect.
 
 ## Why result pruning matters
 
@@ -27,7 +27,18 @@ The host plane disables its own `tool-result-pruner`, so a preset that does not 
 
 ## `complete: true` in detail
 
-It leaves tool schemas and runtime contexts alone — working directory, sandbox and approval policy, and current time are still injected; only the prompt sections are replaced. The cost is that the auto-injected engine section goes away, so the persona restates the one rule that mattered there: do not change the engine configuration yourself.
+It leaves tool schemas and runtime contexts alone — working directory, sandbox and approval policy, current time and machine location are still injected; only the prompt sections are replaced. The cost is that the auto-injected engine section goes away, so the persona restates the one rule that mattered there: do not change the engine configuration yourself.
+
+## How heavy the runtime contexts are
+
+There are two: the first request adds 400 characters (~100 tokens), and after that at most one 299-character clock every 10 minutes; the location is injected once per session. Neither touches the system prompt or the tool schemas:
+
+| Source | When it is injected | Size per message (`npm run measure`, including the `<system-reminder>` frame) |
+|---|---|---|
+| `@deepseek-ai/dsh-time-context` | The first request, then only 10 minutes after the last injection | 299 chars |
+| `dsh-qa-mode/location-context` | Once per session, at the first admitted step after a lookup succeeds | 101 chars; a manual location stays within 150 |
+
+The location is not written into the system prompt and adds no persona rule: it enters the session log as a `user` message with a `location-context` source, runtime context like the clock. The system prompt therefore stays at 673 characters and the tool schemas are unchanged. `verify-session` asserts that an updated Q&A session carries both kinds of reminder and that no single one exceeds 340 / 150 characters.
 
 ## Measured toolsets
 

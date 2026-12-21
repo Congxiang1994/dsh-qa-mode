@@ -124,6 +124,18 @@ function readSession(file) {
   const requests = rows.filter(row => row.type === 'request/header')
   const request = requests[requests.length - 1]
   const system = rows.filter(row => row.type === 'system/message').pop()
+  const contexts = { time: { count: 0, maxChars: 0 }, location: { count: 0, maxChars: 0 } }
+  for (const row of rows) {
+    if (row.type !== 'user/message') continue
+    const kind = row.data?.source?.kind
+    const slot = kind === 'time-context' ? contexts.time : kind === 'location-context' ? contexts.location : undefined
+    if (slot === undefined) continue
+    const text = Array.isArray(row.data?.content)
+      ? row.data.content.map(block => typeof block?.text === 'string' ? block.text : '').join('\n')
+      : ''
+    slot.count += 1
+    slot.maxChars = Math.max(slot.maxChars, text.length)
+  }
   return {
     createdWith: header?.agentPreset,
     agentPreset: request === undefined
@@ -137,6 +149,7 @@ function readSession(file) {
     systemPrompt: Array.isArray(system?.data?.message?.content)
       ? system.data.message.content.map(block => typeof block?.text === 'string' ? block.text : '').join('\n')
       : undefined,
+    contexts,
   }
 }
 
@@ -189,6 +202,12 @@ function main(argv) {
     const sorted = [...qa.entry.tools].sort((left, right) => toolBytes(right) - toolBytes(left))
     console.log('qa tool schema, largest first:')
     for (const tool of sorted) console.log(`  ${String(toolBytes(tool)).padStart(6)}  ${tool.name}`)
+    console.log('')
+    console.log('qa runtime contexts (largest message per source, including the <system-reminder> frame):')
+    for (const [slot, label] of [['time', 'time-context'], ['location', 'location-context']]) {
+      const stat = qa.entry.contexts?.[slot]
+      console.log(`  ${label.padEnd(16)} ${stat?.count ?? 0}× ${stat?.maxChars ?? 0} chars`)
+    }
     console.log('')
   }
   for (const preset of missing) console.error(`measure: no auditable ${preset} session yet; open one and ask a question`)

@@ -5,14 +5,15 @@
 ```sh
 npm install
 npm run check     # declaration checks: manifest, patch rows, preset plugins, locale, icon, doc references and verbatim prompt
+npm test          # unit tests for the runtime module: location-context.js (12 cases, offline, no DSH runtime)
 npm run verify    # behavioural check: reads the newest Q&A session for tools, prompt and request budgets
 npm run measure   # where the numbers come from: prints tools, schema bytes and prompt characters from a real session
 npm run stats     # usage tracking: captures download counts and judges whether they are real or mirror noise
 ```
 
-All four exit non-zero on failure.
+All five exit non-zero on failure.
 
-## Three layers of validation
+## Four layers of validation
 
 **`npm run check` (`scripts/validate.mjs`)** proves the declaration is well-formed: manifest, patch structure, preset order/plugin list, that `tool-registry-native.allow` is exactly the agreed 15 tool names, locale, icon, `files` and `engines`, and a character-for-character check that the prompt quoted in the Chinese doc matches `cordis.patch.yml`. It cannot prove the declaration produced the promised composition — a preset assembles from whichever rows survived, so a wrong row still installs.
 
@@ -21,9 +22,12 @@ All four exit non-zero on failure.
 - that request really ran the `qa` preset — decided from the last `agent-preset/selected` in the session, not from the preset the session was created with
 - read-only tools are present, no write/execute/delegate tool is, and the tool set never exceeds the `allow` list (a host leak such as `create_worktree` fails the run)
 - the persona's key rules actually reached the model
+- both runtime contexts reached the session log — `time-context` (current time) and `location-context` (machine location, one per session) — and no single reminder exceeds 340 / 150 characters
 - the request is inside budget (prompt <= 900 chars, schemas <= 11300 bytes, at most 16 tools)
 
 `npm run verify -- --all` checks every historical Q&A session.
+
+**`npm test` (`scripts/test-location-context.mjs`)** covers the one runtime module, `location-context.js`: provider response parsing, fallback order, keeping untrusted text inside the reminder frame, one injection per session, a manual location making no network call, and no injection and no retry during the cooldown when every provider fails. `fetch` is stubbed; the tests are offline and need no DSH runtime.
 
 The budgets are not guesses: they sit about 10% above what `npm run measure` reports. Change the composition, re-measure, and move both together. The self-test asserts the budget is never below the measured value — a ceiling raised past the real request stops guarding anything. From DSH 0.3.0-rc.4 a system message is stored as one content block per prompt section, so `measure.mjs` and `verify-session.mjs` join every text block instead of measuring only the first one.
 
@@ -35,7 +39,7 @@ Every tool count, schema byte figure and prompt length in the README and `docs/`
 npm run measure
 ```
 
-It reads real local session logs (not static estimation) and prints a table attributed by preset. Request size is not a property of the declaration — it is what the host assembled: host-registered tools, whichever search plugins are installed, and the model name interpolated into `{{model}}` all change it. A number typed into a document therefore drifts; a measurement script makes it reproducible.
+It reads real local session logs (not static estimation), prints a table attributed by preset, and lists the largest message per runtime context (clock, location) in Q&A mode. Request size is not a property of the declaration — it is what the host assembled: host-registered tools, whichever search plugins are installed, and the model name interpolated into `{{model}}` all change it. A number typed into a document therefore drifts; a measurement script makes it reproducible.
 
 After editing `cordis.patch.yml`, re-run `npm run measure` and copy the new figures into the README and `docs/technical*.md`.
 
@@ -92,13 +96,13 @@ node scripts/verify-session.mjs --self-test
 node scripts/check-indexes.mjs --self-test   # index decision logic, offline
 ```
 
-The self-tests cover: preset attribution (a session switched mid-way must resolve to the preset its last request ran under), budget floors (a budget below the measured value fails), and index version comparison (reversing the array must not change the verdict).
+The self-tests cover: preset attribution (a session switched mid-way must resolve to the preset its last request ran under), budget floors (a budget below the measured value fails), missing or bloated contexts (dropping the clock or the location, or pushing either past its budget, must fail), and index version comparison (reversing the array must not change the verdict).
 
 `release.sh` runs the verifier's self-test on every release.
 
 ## Hard constraints
 
-- **Pure declarative, zero runtime code**: do not add `index.js` or runtime dependencies. The only runtime declaration is the single `@deepseek-ai/dsh-agent-preset` row in `cordis.patch.yml`.
+- **Declarative by default, with one controlled runtime module**: `location-context.js` is the only runtime module and the only runtime file shipped; it imports no npm package (only `node:crypto`) and is mounted by the preset child row `dsh-qa-mode/location-context`. It exists solely because no declarative mechanism can obtain the machine's location — everything else stays in `cordis.patch.yml`. Do not add further runtime modules or dependencies; changing this file requires `npm test`.
 - **Do not pin `searchProvider`**: a pinned provider id dangles when that plugin is disabled, making every search fail with `configured web provider is not registered`.
 - Keep the `author` field in `package.json` — the plugin market shows it.
 - **Do not publish `scripts/` in `files`**: the development scripts import `yaml` and `semver` from devDependencies, so an installed copy would fail with `ERR_MODULE_NOT_FOUND`. Validate asserts this.

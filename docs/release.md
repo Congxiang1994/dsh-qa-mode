@@ -13,7 +13,7 @@
 脚本按顺序做完：
 
 1. 检查工作区干净
-2. `npm run check` + `verify-session --self-test`（**在改版本号之前**）
+2. `npm run check` + `npm test` + `verify-session --self-test`（**在改版本号之前**）
 3. bump 版本号（已发布过的版本永久占位，不能复用），再校验一次；失败就回滚 `package.json`
 4. `git commit` + `v<版本>` tag + `git push`
 5. `npm publish`（`prepublishOnly` 会再跑一次 validate）

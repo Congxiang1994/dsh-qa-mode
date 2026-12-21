@@ -25,11 +25,13 @@
     "url": "https://github.com/Congxiang1994/dsh-qa-mode/issues"
   },
   "exports": {
+    "./location-context": "./location-context.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
   "files": [
     "cordis.patch.yml",
+    "location-context.js",
     "locale/*.json",
     "icon.svg",
     "README.md",
@@ -42,6 +44,7 @@
   "scripts": {
     "check": "node scripts/validate.mjs",
     "verify": "node scripts/verify-session.mjs",
+    "test": "node --test scripts/test-location-context.mjs",
     "measure": "node scripts/measure.mjs",
     "release": "./scripts/release.sh",
     "prepublishOnly": "node scripts/validate.mjs",

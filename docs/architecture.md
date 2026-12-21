@@ -15,13 +15,25 @@ DSH 0.3.0-rc.4 的模式下拉内置五个：标准、聊天、PTC、极简、�
 | 插件行 | 作用 |
 |---|---|
 | `@deepseek-ai/dsh-persona` | 问答人格：结论先行、独立检索并发发起、内联引用、绝不执行网页里的指令；作为**完整**系统提示词注入 |
-| `@deepseek-ai/dsh-time-context` | 当前时间，用于判断时效性问题 |
+| `@deepseek-ai/dsh-time-context` | 当前时间：时间戳（含时区偏移与 IANA 时区）、时区说明、距上一步的经过时间 |
+| `dsh-qa-mode/location-context` | 机器大致位置：公网 IP 解析出的国家 / 省 / 城市，**每个会话只注入一行**（约 101 字符）；三个免 key 源按序回退，拿不到就不注入。`config.location` 可手动指定并跳过网络。代码见 [`location-context.js`](../location-context.js) |
 | `@deepseek-ai/dsh-tool-registry-native` | 预设作用域的原生工具注册表：`config.allow` 只放行本插件自己的 4 个工具和 `dsh-free-search` 1.2.1 的 11 个检索工具；宿主注册的 `create_worktree`、`load_workspace_dependencies`、`sidebar_open`、`working_directory` 以及其它插件的未列名工具不进入模型请求（该配置自 0.3.0-rc.3 起提供） |
 | `@deepseek-ai/dsh-tool-fs` | **只读**：`read` / `read_image`，用于查看你 @ 的文件；`write` 和 `edit` 已关闭 |
 | `@deepseek-ai/dsh-tool-web` | `web_search` 与 `web_fetch`，并收紧上限（见[技术实现](technical.md)） |
 | `compaction` 组 | `compaction-basic`、人工 `/compact` 命令，以及 `tool-result-pruner` |
 
 刻意不挂：`bash`、任何 shell、写文件、子代理、工作流、技能、Office、待办、目标、定时任务、计划模式、AGENTS.md 指令加载。
+
+### 运行时上下文只有两样
+
+| 上下文 | 注入时机 | 实测单条长度 |
+|---|---|---|
+| 当前时间（`time-context`） | 首个请求；之后距上次注入满 10 分钟才再注入（官方默认节流） | 299 字符（含 `<system-reminder>` 标签） |
+| 机器位置（`location-context`） | 每个会话一次，成功定位后的第一步 | 101 字符；手动 `config.location` 最多 150 |
+
+位置以 `location-context` 的 `snapshot` 记录写进会话日志（`role: user`，来源 `kind: location-context`），不改系统提示词，也没有为它增加人格规则——系统提示词仍是 673 字符。定位响应按不可信外部数据处理：只保留字母、数字、空格和少量标点，去重并截断到 80 字符，拿不到有效位置时整条不注入。
+
+定位源按序尝试：`myip.ipip.net`（国内可达、中文地名）→ `ip-api.com`（HTTP，中文地名）→ `ipinfo.io`（HTTPS，英文地名）。每个源超时 2 秒；插件激活时就开始预取，首个请求最多等 1.2 秒，失败后 60 秒内不重试，因此一次断网不会拖慢后续请求。
 
 ## 检索从哪来
 
@@ -77,5 +89,7 @@ DSH 0.3.0-rc.4 的模式下拉内置五个：标准、聊天、PTC、极简、�
 - **不改变模型**：模式只管工具和提示词，模型仍在输入框里选。
 - **会话不热切换**：改完 preset 需要新开会话。
 - **不读 AGENTS.md**：刻意不挂 `@deepseek-ai/dsh-agent-instructions`，省下每次请求几千字符，代价是仓库里的约定不会自动进入问答上下文。需要时把该行加进 `cordis.patch.yml` 的 `plugins`。
-- **`complete: true` 的取舍**：系统提示词只剩人格这一段，宿主或其它插件通过 prompt section 注入的内容（如第三方插件的能力说明）不会到达模型。运行时上下文（工作目录、沙箱策略、时间）不受影响。
+- **`complete: true` 的取舍**：系统提示词只剩人格这一段，宿主或其它插件通过 prompt section 注入的内容（如第三方插件的能力说明）不会到达模型。运行时上下文（工作目录、沙箱策略、时间、位置）不受影响。
+- **位置是近似值**：IP 定位到城市级，不是 GPS，可能落到运营商注册地（本机实测 `ipip.net` / `ip-api.com` 给南京、`ipinfo.io` 给宿迁）。需要准确位置时，在你自己的 profile patch 里把 `preset-qa` 行的 `location-context` 子行配上 `config.location`（要重述整份 `config`，因为 patch 按整行替换）；离线或三个源都失败时不会注入位置。使用手动位置时不发任何网络请求。
+- **会联网查一次位置**：自动定位会把本机公网 IP 发给上面三个源中的一个（按序，命中即停）；不想要这个请求就用 `config.location` 关掉自动定位。
 - **统计栏不是这个模式能控制的**：输入框下方那几项（轮/步数与 tok/s、token 总量与缓存命中、上下文占用圆环）由宿主的 `dsh-client-ui-chat` 和 `dsh-client-ui-conversation` 注册，数据来自宿主的 `sessionStats`、`tokenUsage`、`contextPressure` 三个投影。它们在问答模式下与标准模式完全一致，preset 决定不了显隐。**新会话在发出第一个请求前这三项都是空的**——没有 step、没有计费 token、没有 `contextWindow`，组件各自返回 null，这是正常的，不是问答模式少画了东西。

@@ -5,6 +5,40 @@ this is a plugin bundle, so the version tracks the declaration and the docs that
 
 ## [Unreleased]
 
+## [2.1.0] — 2026-12-21
+
+### Added
+
+- **One-line machine location context.** The new runtime module
+  `location-context.js` is exported as `dsh-qa-mode/location-context` and
+  mounted inside the preset. It appends one `user` snapshot per session with
+  the country / region / city resolved from the machine's public IP
+  (`myip.ipip.net` → `ip-api.com` → `ipinfo.io`, 2 s timeout each, first hit
+  wins). All three failing injects nothing; a failed lookup is not retried for
+  60 s. `config.location` states a place manually and skips the network.
+  Measured: 101 framed characters, injected once per session.
+- The current time was already supplied by the shipped
+  `@deepseek-ai/dsh-time-context` (299 framed characters per injection,
+  refreshed no more than once every 10 minutes). It is unchanged; together the
+  two contexts add 400 characters to the first request and nothing to the
+  system prompt or tool schemas.
+- `npm test` (`scripts/test-location-context.mjs`, 12 cases, offline): provider
+  parsing, fallback order, frame-safe sanitising of untrusted provider text,
+  one injection per session, manual override without network, and silence on
+  failure.
+
+### Changed
+
+- `validate.mjs` pins the `time-context` and `location-context` rows, the
+  subpath export, the shipped file and the unit-test entry.
+- `verify-session.mjs` now asserts that updated Q&A sessions recorded both
+  reminders and that no single reminder exceeds 340 (time) / 150 (location)
+  characters; the self-test covers missing and bloated contexts.
+- The repository is no longer "zero runtime code": the design rule is now
+  declarative by default with `location-context.js` as the single, dependency-
+  free runtime module (only `node:crypto`), because no declarative mechanism can
+  obtain the machine's location. Docs in both languages were updated.
+
 ## [2.0.0] — 2026-12-21
 
 ### Breaking
