@@ -20,7 +20,7 @@
 
 <img src="https://raw.githubusercontent.com/Congxiang1994/dsh-qa-mode/main/docs/images/mode-picker.png" alt="问答模式在模式下拉的第二格，被选中" width="880">
 
-<sub>模式下拉的第二格。左边是真实的五个模式，右边是问答模式挂载与不挂载的东西。</sub>
+<sub>模式下拉的第二格。左边是真实的六个模式，右边是问答模式挂载与不挂载的东西。</sub>
 
 </div>
 
@@ -34,7 +34,7 @@
 
 ## 做法
 
-**问答模式**是 DSH 的第五个模式，排在标准与 PTC 之间。选中它，`cordis.patch.yml`
+**问答模式**插在 DSH 模式下拉的第二格，紧跟在标准之后。选中它，`cordis.patch.yml`
 里的一行声明把预设换掉：检索、抓取、只读文件留下，其余全部不挂。
 
 <div align="center">
@@ -42,7 +42,8 @@
 <sub>同一句问题，两种模式实际发出去的体积。省下的每 KB 每一轮都再省一次。</sub>
 </div>
 
-关掉用不上的检索工具还能降到 8 个工具 / 4.26 KB——那是下限，宿主另有四个工具无法声明式排除。
+宿主注册的工具和其它插件的未列名工具由原生注册表白名单挡在外面；关掉用不上的
+检索工具还能降到 4 个工具 / 1.36 KB。
 
 数字由 `npm run measure` 读真实会话生成，换一个 profile 就会变，所以它们可复现、不靠记忆。
 
@@ -50,9 +51,11 @@
 
 不靠更小的模型，靠更短的请求和三件具体的事：
 
-- **更少的工具** — 十七个，其中九个是 `dsh-free-search` 注册的检索工具；本插件自己只声明四个。
+- **更少的工具** — 十五个：十一个是 `dsh-free-search` 1.2.1 注册的检索工具，本插件自己只声明四个；
+  `tool-registry-native` 的 `allow` 白名单把宿主注册的 `create_worktree`、`load_workspace_dependencies`、
+  `sidebar_open`、`working_directory` 等未列名工具挡在请求之外。
 - **更短的人格** — 完整替换系统提示词（`complete: true`），不继承编码 Agent 的交付物指引、
-  文件引用规则、checkout 路径与 GUI URL。
+  文件引用规则。
 - **并发检索** — 人格要求把互不依赖的检索放进同一条回复同时发起，一次调用可带多个 query；
   总耗时取决于最慢的一路，而不是各路相加。
 
@@ -81,9 +84,15 @@ dsh plugin --profile <你的 profile> add dsh-qa-mode
 写死 provider id 会在提供它的插件被禁用时悬空，所有检索报
 `configured web provider is not registered`——所以这里刻意留空。
 
+`tool-registry-native.allow` 白名单里已经列好 `dsh-free-search` 1.2.1 的 11 个工具；
+没装这个插件时这些名字只是空位，不影响加载。
+
 ## 边界
 
 - **不能改文件**。写文件、编辑、终端、子代理、工作流都不挂。要改代码请切回标准模式。
+- **工具是白名单制的**。预设只放行自己声明的 4 个工具和 `dsh-free-search` 1.2.1 的
+  11 个检索工具；宿主工具和其它插件注册的未列名工具不会出现在问答模式里。
+  要用别的工具，把它加进 `tool-registry-native.allow` 或切回标准模式。
 - **不读 AGENTS.md**。刻意不挂，省下每轮几千字符。
 - **模式名不随界面语言变**。`问答模式` 是预设自带的字符串，英文界面下也这么显示。
 - **统计栏是宿主的**。输入框下方的轮次、token、上下文圆环由 DSH 宿主渲染，

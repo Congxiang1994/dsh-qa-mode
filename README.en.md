@@ -4,7 +4,7 @@
 
 **Ask, get an answer, leave. Your code stays untouched.**
 
-A fifth mode for DeepSeek Harness: keep web search and read-only files,
+A Q&A mode for DeepSeek Harness: keep web search and read-only files,
 drop the whole development toolchain from the context.
 
 <br>
@@ -20,7 +20,7 @@ drop the whole development toolchain from the context.
 
 <img src="https://raw.githubusercontent.com/Congxiang1994/dsh-qa-mode/main/docs/images/mode-picker.png" alt="Q&A mode selected in the second entry of the mode picker" width="880">
 
-<sub>The second entry of the mode picker. Left: the real five modes. Right: what Q&A mode mounts and what it leaves out.</sub>
+<sub>The second entry of the mode picker. Left: the real six modes. Right: what Q&A mode mounts and what it leaves out.</sub>
 
 </div>
 
@@ -36,17 +36,18 @@ You pay for a toolchain you never use, on every question.
 
 ## What it does
 
-**Q&A mode** is the fifth mode in DSH, sitting between Standard and PTC. Pick it
-and a single declaration in `cordis.patch.yml` swaps the preset: search, fetch and
-read-only files stay; everything else is never mounted.
+**Q&A mode** sits in the second slot of DSH's mode picker, right after Standard.
+Pick it and a single declaration in `cordis.patch.yml` swaps the preset: search,
+fetch and read-only files stay; everything else is never mounted.
 
 <div align="center">
 <img src="https://raw.githubusercontent.com/Congxiang1994/dsh-qa-mode/main/docs/images/request-anatomy.png" alt="Request size in Standard mode versus Q&A mode" width="880">
 <sub>The same question, as each mode actually sends it. Every kilobyte saved is saved again on every turn.</sub>
 </div>
 
-Turn off the search tools you do not use and it drops to 8 tools / 4.26 KB — that
-is the floor, since the host registers four more that a preset cannot exclude.
+Host-registered tools and unlisted tools from other plugins are kept out by the
+native registry's allow-list; turning off unused search tools drops it to 4
+tools / 1.36 KB.
 
 The figures come from `npm run measure` reading a real session. They change with
 the profile, which is exactly why they are measured rather than remembered.
@@ -55,11 +56,14 @@ the profile, which is exactly why they are measured rather than remembered.
 
 Not a smaller model — a shorter request, plus three concrete things:
 
-- **Fewer tools** — seventeen: nine of them search tools registered by
-  `dsh-free-search`, and only four declared by this bundle itself.
+- **Fewer tools** — fifteen: eleven are tools registered by `dsh-free-search`
+  1.2.1 and only four are declared by this bundle itself. The `allow` list on
+  `tool-registry-native` keeps out unlisted host and third-party tools such as
+  `create_worktree`, `load_workspace_dependencies`, `sidebar_open` and
+  `working_directory`.
 - **A shorter persona** — the system prompt is replaced wholesale
   (`complete: true`) rather than inheriting the coding agent's deliverable
-  guidance, file-reference rules, checkout path and GUI URL.
+  guidance and file-reference rules.
 - **Concurrent search** — the persona tells the model to put independent searches
   in one reply, and one call can carry several queries. Total wait tracks the
   slowest leg, not their sum.
@@ -93,10 +97,18 @@ Pinning a provider id would dangle the moment the plugin owning it is disabled,
 and every search would fail with `configured web provider is not registered`.
 That is why this is deliberately left open.
 
+The `tool-registry-native.allow` list already names the eleven tools of
+`dsh-free-search` 1.2.1; without that plugin those names are simply empty slots
+and do not affect loading.
+
 ## Limits
 
 - **It cannot change files.** No writes, edits, terminal, subagents or workflows.
   Switch back to Standard mode for that.
+- **Tools are allow-listed.** The preset admits only its own four tools and the
+  eleven retrieval tools of `dsh-free-search` 1.2.1; host tools and unlisted
+  tools from other plugins do not appear in Q&A mode. Add a tool to
+  `tool-registry-native.allow` or switch back to Standard to use it.
 - **It does not read AGENTS.md.** Omitted on purpose, saving a few thousand
   characters per request.
 - **The mode name does not follow the UI language.** `问答模式` is a plain string

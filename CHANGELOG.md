@@ -5,6 +5,34 @@ this is a plugin bundle, so the version tracks the declaration and the docs that
 
 ## [Unreleased]
 
+## [2.0.0] — 2026-12-21
+
+### Breaking
+
+- **Requires DSH `>=0.3.0-rc.4 <0.4.0-0`.** The preset now mounts
+  `@deepseek-ai/dsh-tool-registry-native` with `config.allow`, a field added
+  in DSH 0.3.0-rc.3; the 0.2 line and 0.3.0-rc.2 or older are no longer
+  declared compatible.
+
+### Added
+
+- **Declarative tool allow-list.** The QA preset mounts its own native root
+  registry and admits only its own four tools plus `dsh-free-search` 1.2.1's
+  eleven retrieval tools (`advanced_search`, `cache_search`, `domain_search`,
+  `free_search_test`, `multi_search`, `platform_search`, `research`,
+  `scholar_citations`, `scholar_fulltext`, `video_search`, `weather`). Host
+  tools that used to leak into every QA request (`create_worktree`,
+  `load_workspace_dependencies`, `sidebar_open`, `working_directory`, 2,967
+  schema bytes) and unlisted third-party tools are filtered out. Measured on
+  DSH 0.3.0-rc.4 with `dsh-free-search` 1.2.1: 15 tools / 10,269 schema bytes;
+  without `dsh-free-search` only the preset's 4 tools / 1,395 bytes remain.
+
+### Fixed
+
+- `npm run measure` and `npm run verify` join every text block of the rc.4
+  `system/message`; reading only `content[0].text` measured 48 chars of a
+  22-block standard prompt instead of the whole prompt.
+
 ## [1.3.0] — 2026-12-15
 
 ### Changed

@@ -4,15 +4,16 @@
 
 ## How request size comes down
 
-Every Q&A request carries the full tool schemas and system prompt, so each kilobyte saved is saved again on **every turn**. Five things make the difference:
+Every Q&A request carries the full tool schemas and system prompt, so each kilobyte saved is saved again on **every turn**. Six things make the difference:
 
 | Measure | What it does | Effect |
 |---|---|---|
-| Complete persona | `persona.complete: true` stops inheriting the coding agent's deliverable guidance, file-reference rules, checkout path and GUI URL | system prompt **8286 → 673** chars (measured) |
+| Complete persona | `persona.complete: true` stops inheriting the coding agent's deliverable guidance and file-reference rules | system prompt **25469 → 673** chars (measured) |
 | Concurrent search | the persona tells the model to put independent searches in one reply; `searchMaxQueries: 10` lets one call cover several sub-facts | total wait tracks the slowest leg, not their sum |
 | Tighter search | 8 sources per search, 400 chars of summary each | one search's output bounded near 3 K chars (the default is 10 x 800) |
 | Tighter fetch | `fetchMaxOutputChars: 60000`, `fetchTimeoutMs: 45000` | one page capped at ~15 K tokens instead of ~50 K |
 | Result pruning | mounts `tool-result-pruner` (8 KB threshold, head and tail kept) | an oversized page body no longer sits verbatim and gets resent every step |
+| Native allow-list | the preset mounts its own `tool-registry-native` whose `allow` names only the bundle's 4 tools and `dsh-free-search` 1.2.1's 11 | the four host-registered tools (2.90 KB) and any other unlisted tool never reach the request |
 
 ## The concurrency boundary
 
@@ -34,18 +35,18 @@ Produced by `npm run measure` from a real local session, not estimated. See [Dev
 
 | Scenario | Tools | Tool schemas | System prompt |
 |---|---|---|---|
-| Standard mode | 44 | 39.66 KB | 8286 chars |
-| Q&A with `dsh-free-search` installed (default) | 17 | 11.15 KB | 673 chars |
-| Q&A with all 9 free-search tools turned off | 8 | 4.26 KB | 673 chars |
-| Q&A keeping only `advanced_search`/`research`/`weather` | 11 | 6.54 KB | 673 chars |
+| Standard mode | 49 | 47.54 KB | 25469 chars |
+| Q&A with `dsh-free-search` 1.2.1 installed (default) | 15 | 10.03 KB | 673 chars |
+| Q&A with all 11 free-search tools turned off | 4 | 1.36 KB | 673 chars |
+| Q&A keeping only `advanced_search`/`research`/`weather` | 7 | 3.35 KB | 673 chars |
 
-Of the 17, this plugin declares only 4 (`read`, `read_image`, `web_search`, `web_fetch` — 1.36 KB together); 9 come from `dsh-free-search` (7.06 KB); 4 from the host (`create_worktree`, `load_workspace_dependencies`, `sidebar_open`, `working_directory` — 2.90 KB).
+Of the 15, this plugin declares only 4 (`read`, `read_image`, `web_search`, `web_fetch` — 1.36 KB together); 11 come from `dsh-free-search` 1.2.1 (8.67 KB). The four host tools that used to leak in (`create_worktree`, `load_workspace_dependencies`, `sidebar_open`, `working_directory` — 2.90 KB) are filtered out by `tool-registry-native.allow` and never reach the request.
 
-**The 8-tool row is a floor, not the "without free search" figure.** Those four host tools are registered regardless, and on their own they cost 2.90 KB — twice the plugin's own four. No real profile reaches "2.0 KB"; earlier versions of this document said it did, and that number was never true.
+**The 4-tool row is the floor.** The allow-list is a native registry the preset mounts itself, so unlisted host tools no longer appear; switching off all 11 Free Search tools leaves only the plugin's own four (1.36 KB). Without `dsh-free-search` installed those four are also the default. Older DSH could not exclude those host tools declaratively; the `allow` list in 0.3.0-rc.3+ fixes that.
 
 ## Going further: turn off search tools you never use
 
-With `dsh-free-search` installed, it registers nine search tools into the host plane, and this plugin cannot exclude them declaratively (`restrict` needs runtime code). Turn the unused ones off in **Settings → Plugins → Free Search → tool toggles**; their schemas then leave the context entirely:
+With `dsh-free-search` 1.2.1 installed, it registers eleven retrieval tools into the host plane; all of them are on this plugin's `allow` list and therefore keep working in Q&A mode. Turn the unused ones off in **Settings → Plugins → Free Search → tool toggles**; their schemas then leave the context entirely:
 
 | Tool | Suggestion | Why |
 |---|---|---|
@@ -54,10 +55,11 @@ With `dsh-free-search` installed, it registers nine search tools into the host p
 | `research` | keep | one call for a multi-source evidence pack |
 | `platform_search` | as needed | only for in-site content (GitHub, Bilibili, Zhihu…) |
 | `weather` | as needed | a dedicated source answers weather better |
+| `scholar_citations` / `scholar_fulltext` | as needed | only for citation graphs or open-access full text |
 | `multi_search` | optional | overlaps `advanced_search` |
 | `cache_search` | optional | pays off only when re-reading the same pages |
 | `free_search_test` | optional | a diagnostic, not an answer path |
 | `video_search` | optional | answers rarely need video results |
 | `domain_search` | optional | vertical lookups, for specialist questions |
 
-Turning off all nine leaves 8 tools and 4.26 KB — 62% below the default 17 tools and 11.15 KB. Keeping just `advanced_search`, `research` and `weather` gives 11 tools and 6.54 KB, 41% below default, which is usually the sweet spot.
+Turning off all eleven leaves 4 tools and 1.36 KB — 86% below the default 15 tools and 10.03 KB. Keeping just `advanced_search`, `research` and `weather` gives 7 tools and 3.35 KB, 67% below default, which is usually the sweet spot.

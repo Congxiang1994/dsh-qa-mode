@@ -132,7 +132,11 @@ function readSession(file) {
     createdAt: header?.createdAt,
     steps: rows.filter(row => row.type === 'step/start').length,
     tools: request?.data?.header?.tools,
-    systemPrompt: system?.data?.message?.content?.[0]?.text,
+    // DSH 0.3.0-rc.4 stores one content block per prompt section; sum them all
+    // instead of measuring only the first block of a standard prompt.
+    systemPrompt: Array.isArray(system?.data?.message?.content)
+      ? system.data.message.content.map(block => typeof block?.text === 'string' ? block.text : '').join('\n')
+      : undefined,
   }
 }
 

@@ -35,6 +35,18 @@ const patchPath = join(root, 'cordis.patch.yml')
 const REQUIRED_TOOLS = ['read', 'read_image', 'web_search', 'web_fetch']
 
 /**
+ * Every tool the preset's native allow-list admits. Kept in sync with
+ * cordis.patch.yml by validate.mjs; observed tools outside this set mean the
+ * scoped root registry stopped filtering and host tools are leaking again.
+ */
+const ALLOWED_TOOLS = new Set([
+  'read', 'read_image', 'web_search', 'web_fetch',
+  'advanced_search', 'cache_search', 'domain_search', 'free_search_test',
+  'multi_search', 'platform_search', 'research', 'scholar_citations',
+  'scholar_fulltext', 'video_search', 'weather',
+])
+
+/**
  * Tools that must never appear. Each one either mutates state or delegates to
  * another agent — exactly what "asks a question, gets an answer, touches
  * nothing" rules out.
@@ -54,12 +66,6 @@ const FORBIDDEN_TOOLS = [
   'present', 'plugin_manager', 'ask_user_question',
 ]
 
-/**
- * Tools the preset cannot exclude but that still raise the schema cost, and
- * whose presence is therefore reported without failing the run.
- */
-const HOST_LEAKED_TOOLS = ['create_worktree', 'load_workspace_dependencies', 'sidebar_open', 'working_directory']
-
 /** Phrases every assembly of the shipped persona must contain. */
 const REQUIRED_PROMPT_PHRASES = [
   '结论先行',
@@ -72,18 +78,17 @@ const REQUIRED_PROMPT_PHRASES = [
 /**
  * Request budgets. These are regression guards, not targets.
  *
- * Measured on DSH 0.2.2-rc.5 with dsh-free-search mounted (`npm run measure`):
- * 17 tools / 11.15 KB of schemas / 673 prompt characters. The ceilings sit just
- * above that so host drift has room but a regression cannot hide: the previous
- * pair (14000 bytes / 3000 chars) passed a 17-tool request with 3.4 KB of slack
- * and a prompt 4× the shipped one, which is the failure this preset exists to
- * prevent. Keep each ceiling within ~10% of the measured value; re-measure
- * after any change and move both together.
+ * Measured on DSH 0.3.0-rc.4 with dsh-free-search 1.2.1 mounted
+ * (`npm run measure`): 15 tools / 10269 schema bytes / 673 prompt characters.
+ * The allow-list removes the four host tools (2967 bytes) the old composition
+ * leaked. The ceilings sit just above the measurement so host drift has room
+ * but a regression cannot hide. Keep each ceiling within ~10% of the measured
+ * value; re-measure after any change and move them together.
  */
 const BUDGETS = {
   systemPromptChars: 900,
-  toolSchemaBytes: 12500,
-  toolCount: 18,
+  toolSchemaBytes: 11300,
+  toolCount: 16,
 }
 
 /**
@@ -95,6 +100,10 @@ const BUDGETS = {
 export function audit(entry, { patchedAt } = {}) {
   const failures = []
   const notes = []
+  // A session whose composition predates the current patch cannot measure it:
+  // its log is a faithful record of the old rows. Reporting a budget or
+  // allow-list failure from it would blame the wrong revision, so say so.
+  const stale = typeof patchedAt === 'number' && typeof entry.createdAt === 'number' && entry.createdAt < patchedAt
 
   if (entry.agentPreset !== 'qa') {
     failures.push(`session runs preset ${JSON.stringify(entry.agentPreset)}, expected "qa"`)
@@ -109,10 +118,14 @@ export function audit(entry, { patchedAt } = {}) {
     }
     const forbidden = FORBIDDEN_TOOLS.filter(name => names.includes(name))
     if (forbidden.length > 0) failures.push(`forbidden tool(s) present: ${forbidden.join(', ')}`)
+    if (!stale) {
+      const unlisted = names.filter(name => !ALLOWED_TOOLS.has(name))
+      if (unlisted.length > 0) {
+        failures.push(`tool(s) outside the preset's allow list: ${unlisted.join(', ')}`)
+      }
+    }
     const bytes = entry.tools.reduce((total, tool) => total + Buffer.byteLength(JSON.stringify(tool)), 0)
     notes.push(`${names.length} tools, ${bytes} schema bytes`)
-    const leaked = HOST_LEAKED_TOOLS.filter(name => names.includes(name))
-    if (leaked.length > 0) notes.push(`host-registered, not excludable here: ${leaked.join(', ')}`)
   }
 
   if (typeof entry.systemPrompt !== 'string') {
@@ -124,10 +137,6 @@ export function audit(entry, { patchedAt } = {}) {
     notes.push(`${entry.systemPrompt.length} system-prompt characters`)
   }
 
-  // A session whose composition predates the current patch cannot measure it:
-  // its log is a faithful record of the old rows. Reporting a budget failure
-  // from it would blame the wrong revision, so say so instead.
-  const stale = typeof patchedAt === 'number' && typeof entry.createdAt === 'number' && entry.createdAt < patchedAt
   if (stale) {
     notes.push('created before the current patch: budget checks not applicable')
   } else if (names !== undefined && typeof entry.systemPrompt === 'string') {
@@ -224,6 +233,18 @@ function presetAt(createdWith, selections, seq) {
   return effective
 }
 
+/**
+ * Join every text block of a system message. DSH 0.3.0-rc.4 stores one block
+ * per prompt section (a standard system prompt is 22 blocks); reading only
+ * `content[0].text` measures the first section instead of the whole prompt.
+ * A complete persona such as this preset's is still a single block.
+ */
+function systemPromptOf(message) {
+  const content = message?.content
+  if (!Array.isArray(content)) return undefined
+  return content.map(block => typeof block?.text === 'string' ? block.text : '').join('\n')
+}
+
 /** Parse one session log into the fields {@link audit} reads. */
 function readSession(file) {
   const rows = decompressLog(readFileSync(file))
@@ -255,7 +276,7 @@ function readSession(file) {
       : presetAt(header?.agentPreset, selections, request.seq ?? 0),
     createdAt: header?.createdAt,
     tools: request?.data?.header?.tools,
-    systemPrompt: system?.data?.message?.content?.[0]?.text,
+    systemPrompt: systemPromptOf(system?.data?.message),
   }
 }
 
@@ -275,6 +296,11 @@ function selfTest() {
     { name: 'a valid session', entry: good, expect: 0 },
     { name: 'the wrong preset', entry: { ...good, agentPreset: 'standard' }, expect: 1 },
     { name: 'a mutating tool', entry: { ...good, tools: [...good.tools, { name: 'bash' }] }, expect: 1 },
+    {
+      name: 'a host tool outside the allow list',
+      entry: { ...good, tools: [...good.tools, { name: 'create_worktree' }] },
+      expect: 1,
+    },
     { name: 'a missing read tool', entry: { ...good, tools: [{ name: 'web_search' }] }, expect: 1 },
     { name: 'a lost persona rule', entry: { ...good, systemPrompt: '结论先行' }, expect: 1 },
     { name: 'no request at all', entry: { ...good, tools: undefined }, expect: 1 },
@@ -342,7 +368,7 @@ function selfTest() {
   /* Budgets must actually bite. The fixtures above are sized from BUDGETS, so a
      ceiling raised past the real composition would still pass them; assert the
      shipped composition stays under it instead. */
-  const measured = { systemPromptChars: 673, toolSchemaBytes: 11420, toolCount: 17 }
+  const measured = { systemPromptChars: 673, toolSchemaBytes: 10269, toolCount: 15 }
   for (const [field, value] of Object.entries(measured)) {
     if (value > BUDGETS[field]) {
       console.error(`  FAIL  budget ${field} is ${BUDGETS[field]}, below the measured ${value}; it no longer guards anything`)

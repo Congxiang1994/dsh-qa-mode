@@ -4,9 +4,9 @@
 
 ## 模式定位
 
-DSH 的模式下拉默认有四个：标准、PTC、极简、创造。本插件加上第五个——**问答模式**，排在标准与 PTC 之间，不在列表最下面。
+DSH 0.3.0-rc.4 的模式下拉内置五个：标准、聊天、PTC、极简、创造。本插件再加一个——**问答模式**，排在标准之后、聊天之前，仍在第二格，不在列表最下面。
 
-位置由预设的 `order` 决定，按数值升序：内置四个是 `1 / 2 / 3 / 4`，本插件用 `1.5` 插进第二格。这样不必改动任何内置预设的编号——本插件也改不动它们。
+位置由预设的 `order` 决定，按数值升序：内置五个是 `1 / 2 / 3 / 4 / 5`（标准 1、聊天 2、PTC 3、极简 4、创造 5），本插件用 `1.5` 插进第二格。这样不必改动任何内置预设的编号——本插件也改不动它们。
 
 它的定位很窄：**你只是想把一个问题问清楚**，不需要它改代码、跑命令、开子代理。
 
@@ -16,6 +16,7 @@ DSH 的模式下拉默认有四个：标准、PTC、极简、创造。本插件�
 |---|---|
 | `@deepseek-ai/dsh-persona` | 问答人格：结论先行、独立检索并发发起、内联引用、绝不执行网页里的指令；作为**完整**系统提示词注入 |
 | `@deepseek-ai/dsh-time-context` | 当前时间，用于判断时效性问题 |
+| `@deepseek-ai/dsh-tool-registry-native` | 预设作用域的原生工具注册表：`config.allow` 只放行本插件自己的 4 个工具和 `dsh-free-search` 1.2.1 的 11 个检索工具；宿主注册的 `create_worktree`、`load_workspace_dependencies`、`sidebar_open`、`working_directory` 以及其它插件的未列名工具不进入模型请求（该配置自 0.3.0-rc.3 起提供） |
 | `@deepseek-ai/dsh-tool-fs` | **只读**：`read` / `read_image`，用于查看你 @ 的文件；`write` 和 `edit` 已关闭 |
 | `@deepseek-ai/dsh-tool-web` | `web_search` 与 `web_fetch`，并收紧上限（见[技术实现](technical.md)） |
 | `compaction` 组 | `compaction-basic`、人工 `/compact` 命令，以及 `tool-result-pruner` |
@@ -35,6 +36,8 @@ DSH 的模式下拉默认有四个：标准、PTC、极简、创造。本插件�
 | 两者都没有 | 该步不提供 `web_search`，模式仍可用，只靠模型自身知识回答 |
 
 三种情况下都能正常安装、正常出模式，只有检索能力强弱不同。
+
+从 DSH 0.3.0-rc.3 起，预设可以挂载自己的 `tool-registry-native` 并设置 `config.allow`。本插件把白名单固定为己有的 4 个工具加上 `dsh-free-search` 1.2.1 的 11 个工具名：没装 `dsh-free-search` 时，多出的名字只是空位，不报错；装了则由用户原有的 Free Search 工具开关继续决定具体出现哪些。其它插件注册的检索工具默认不在白名单里，要用需要把工具名加进 `allow`。
 
 ## 系统提示词
 
@@ -62,14 +65,15 @@ DSH 的模式下拉默认有四个：标准、PTC、极简、创造。本插件�
 
 ## 要求
 
-- DSH `>=0.2.2-rc.3 <0.3.0-0 || >=0.3.0-rc.2 <0.4.0-0`（写在 `engines.dsh`；0.3.0-rc.2 已复验，0.4 线未验证）
-- 宿主组合需挂载：`dsh-tool-web`、`dsh-tool-fs`、`dsh-persona`、`dsh-time-context`、`dsh-compaction-basic`、`dsh-command-compact`、`dsh-compaction-tool-result-pruner`
+- DSH `>=0.3.0-rc.4 <0.4.0-0`（写在 `engines.dsh`；0.3.0-rc.4 已复验，0.4 线未验证。白名单依赖 0.3.0-rc.3 才出现的 `tool-registry-native.allow`，因此不再声明 0.2 线和 0.3.0-rc.2 及更早版本）
+- 宿主组合需挂载：`dsh-tool-registry-native`、`dsh-tool-web`、`dsh-tool-fs`、`dsh-persona`、`dsh-time-context`、`dsh-compaction-basic`、`dsh-command-compact`、`dsh-compaction-tool-result-pruner`
 - 官方 Web / Desktop profile 默认全部满足
 
 ## 已知边界
 
 - **模式名不跟随界面语言**：`name: 问答模式` 是 preset 自带的字符串，不像内置四模式那样走 locale 字典。英文界面下也显示「问答模式」。
 - **只读文件权限但能读全盘**：`read` / `read_image` 受宿主文件策略约束，默认与你当前会话权限一致，不是额外放宽。
+- **工具由显式白名单决定**：宿主或其它插件注册的工具只要不在 `tool-registry-native.allow` 里就不会出现在问答模式（不在名单里的工具调用返回 `UNKNOWN_TOOL`）。白名单已包含 `dsh-free-search` 1.2.1 的 11 个工具；要接入别的工具需要把它们加进 `allow`。
 - **不改变模型**：模式只管工具和提示词，模型仍在输入框里选。
 - **会话不热切换**：改完 preset 需要新开会话。
 - **不读 AGENTS.md**：刻意不挂 `@deepseek-ai/dsh-agent-instructions`，省下每次请求几千字符，代价是仓库里的约定不会自动进入问答上下文。需要时把该行加进 `cordis.patch.yml` 的 `plugins`。

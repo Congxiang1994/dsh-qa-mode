@@ -70,6 +70,39 @@
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
 
+          # Native tool allow-list (DSH 0.3.0-rc.3+). A preset-scoped root
+          # registry only offers the names listed here; calling anything else
+          # returns UNKNOWN_TOOL. Without this row the host-registered tools
+          # (create_worktree, load_workspace_dependencies, sidebar_open,
+          # working_directory) leaked into every QA request — 2,967 schema
+          # bytes — and any other plugin's tools came along too.
+          #
+          # The first four are this preset's own. The other eleven are
+          # dsh-free-search 1.2.1's tool set: listing the names keeps that
+          # optional plugin's retrieval power available in QA mode. A name
+          # whose plugin is not installed is simply not offered, so the list
+          # does not make dsh-free-search a dependency; tools from other
+          # plugins stay hidden until added here.
+          - id: tool-registry-native
+            name: '@deepseek-ai/dsh-tool-registry-native'
+            config:
+              allow:
+                - read
+                - read_image
+                - web_search
+                - web_fetch
+                - advanced_search
+                - cache_search
+                - domain_search
+                - free_search_test
+                - multi_search
+                - platform_search
+                - research
+                - scholar_citations
+                - scholar_fulltext
+                - video_search
+                - weather
+
           # Read-only filesystem access: enough to answer questions about a file
           # the user references with @, with no way to mutate the workspace.
           - id: tool-fs

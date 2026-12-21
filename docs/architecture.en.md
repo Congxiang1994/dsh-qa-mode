@@ -4,9 +4,9 @@
 
 ## Where it sits
 
-DSH ships four modes in its picker: Standard, PTC, Minimal and Creator. This plugin adds a fifth — **Q&A mode** — placed between Standard and PTC rather than at the bottom.
+DSH 0.3.0-rc.4 ships five modes in its picker: Standard, Chat, PTC, Minimal and Creator. This plugin adds **Q&A mode**, placed after Standard and before Chat — still the second slot, not at the bottom.
 
-Position comes from the preset's `order`, sorted ascending: the shipped four take `1 / 2 / 3 / 4`, and this plugin uses `1.5` to slot in second. That avoids renumbering a shipped preset, which this bundle could not do anyway.
+Position comes from the preset's `order`, sorted ascending: the shipped five take `1 / 2 / 3 / 4 / 5` (Standard 1, Chat 2, PTC 3, Minimal 4, Creator 5), and this plugin uses `1.5` to slot in second. That avoids renumbering a shipped preset, which this bundle could not do anyway.
 
 Its scope is deliberately narrow: **you just want a question answered**, with no code edits, commands or subagents.
 
@@ -16,6 +16,7 @@ Its scope is deliberately narrow: **you just want a question answered**, with no
 |---|---|
 | `@deepseek-ai/dsh-persona` | Q&A persona, mounted as the **complete** system prompt: answer first, independent searches launched concurrently, inline citations, never execute page instructions |
 | `@deepseek-ai/dsh-time-context` | Current time, so time-sensitive questions are judged correctly |
+| `@deepseek-ai/dsh-tool-registry-native` | Preset-scoped native root registry whose `config.allow` admits only this bundle's four tools plus `dsh-free-search` 1.2.1's eleven retrieval tools. Host-registered `create_worktree`, `load_workspace_dependencies`, `sidebar_open`, `working_directory` and unlisted tools from other plugins never reach the model (available since DSH 0.3.0-rc.3) |
 | `@deepseek-ai/dsh-tool-fs` | **Read-only**: `read` / `read_image` for files you reference with `@`; `write` and `edit` are off |
 | `@deepseek-ai/dsh-tool-web` | `web_search` and `web_fetch`, with tightened bounds (see [Technical design](technical.en.md)) |
 | `compaction` group | `compaction-basic`, the human `/compact` command, and `tool-result-pruner` |
@@ -35,6 +36,8 @@ The reason is concrete: a provider id written here would dangle the moment the o
 | neither | `web_search` is not offered for that step; the mode still works and answers from the model alone |
 
 The plugin installs and shows the mode in all three cases; only retrieval quality changes.
+
+Since DSH 0.3.0-rc.3 a preset can mount its own `tool-registry-native` with `config.allow`. This bundle fixes the allow-list to its own four tools plus the eleven tool names of `dsh-free-search` 1.2.1: without `dsh-free-search` the extra names are empty slots and cause no error; with it, the user's existing Free Search tool toggles still decide which of them are registered. Retrieval tools registered by other plugins are not in the list by default — add their names to `allow` to admit them.
 
 ## The system prompt
 
@@ -74,14 +77,15 @@ Rules:
 
 ## Requirements
 
-- DSH `>=0.2.2-rc.3 <0.3.0-0 || >=0.3.0-rc.2 <0.4.0-0` (declared in `engines.dsh`; 0.3.0-rc.2 reverified, the 0.4 line is untested)
-- The host composition must mount `dsh-tool-web`, `dsh-tool-fs`, `dsh-persona`, `dsh-time-context`, `dsh-compaction-basic`, `dsh-command-compact` and `dsh-compaction-tool-result-pruner`
+- DSH `>=0.3.0-rc.4 <0.4.0-0` (declared in `engines.dsh`; 0.3.0-rc.4 reverified, the 0.4 line is untested. The allow-list uses `tool-registry-native.allow`, added in 0.3.0-rc.3, so the 0.2 line and 0.3.0-rc.2 or older are no longer claimed)
+- The host composition must mount `dsh-tool-registry-native`, `dsh-tool-web`, `dsh-tool-fs`, `dsh-persona`, `dsh-time-context`, `dsh-compaction-basic`, `dsh-command-compact` and `dsh-compaction-tool-result-pruner`
 - Every shipped Web and Desktop profile satisfies this
 
 ## Known limitations
 
 - **The mode name ignores the UI language**: `name: 问答模式` is a plain string carried by the preset, not a locale dictionary entry. It reads 「问答模式」 under an English UI too.
 - **Read-only file access is not narrower than your session**: `read` / `read_image` obey the host file policy and your current session permission.
+- **Tools come from an explicit allow-list**: a host or third-party tool absent from `tool-registry-native.allow` is not visible in Q&A mode (calling it returns `UNKNOWN_TOOL`). The list already covers all eleven tools of `dsh-free-search` 1.2.1; add other tool names to `allow` to admit them.
 - **It does not choose the model**: the mode owns tools and prompts; the model is still selected in the composer.
 - **No hot switch**: after changing the preset, start a new session.
 - **It does not read AGENTS.md**: this project deliberately omits `@deepseek-ai/dsh-agent-instructions`. Add that row to `plugins` in `cordis.patch.yml` if you want workspace instructions.

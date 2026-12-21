@@ -14,18 +14,18 @@ All four exit non-zero on failure.
 
 ## Three layers of validation
 
-**`npm run check` (`scripts/validate.mjs`)** proves the declaration is well-formed: manifest, patch structure, preset order/plugin list, locale, icon, `files` and `engines`, and a character-for-character check that the prompt quoted in the Chinese doc matches `cordis.patch.yml`. It cannot prove the declaration produced the promised composition — a preset assembles from whichever rows survived, so a wrong row still installs.
+**`npm run check` (`scripts/validate.mjs`)** proves the declaration is well-formed: manifest, patch structure, preset order/plugin list, that `tool-registry-native.allow` is exactly the agreed 15 tool names, locale, icon, `files` and `engines`, and a character-for-character check that the prompt quoted in the Chinese doc matches `cordis.patch.yml`. It cannot prove the declaration produced the promised composition — a preset assembles from whichever rows survived, so a wrong row still installs.
 
 **`npm run verify` (`scripts/verify-session.mjs`)** closes that gap. It reads the **last** `request/header` and system prompt of the newest Q&A session under `~/.dsh/sessions/` and asserts:
 
 - that request really ran the `qa` preset — decided from the last `agent-preset/selected` in the session, not from the preset the session was created with
-- read-only tools are present and no write/execute/delegate tool is
+- read-only tools are present, no write/execute/delegate tool is, and the tool set never exceeds the `allow` list (a host leak such as `create_worktree` fails the run)
 - the persona's key rules actually reached the model
-- the request is inside budget (prompt <= 900 chars, schemas <= 12500 bytes, at most 18 tools)
+- the request is inside budget (prompt <= 900 chars, schemas <= 11300 bytes, at most 16 tools)
 
 `npm run verify -- --all` checks every historical Q&A session.
 
-The budgets are not guesses: they sit about 10% above what `npm run measure` reports. Change the composition, re-measure, and move both together. The self-test asserts the budget is never below the measured value — a ceiling raised past the real request stops guarding anything.
+The budgets are not guesses: they sit about 10% above what `npm run measure` reports. Change the composition, re-measure, and move both together. The self-test asserts the budget is never below the measured value — a ceiling raised past the real request stops guarding anything. From DSH 0.3.0-rc.4 a system message is stored as one content block per prompt section, so `measure.mjs` and `verify-session.mjs` join every text block instead of measuring only the first one.
 
 ## Where the numbers come from
 

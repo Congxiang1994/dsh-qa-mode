@@ -15,6 +15,18 @@ import semver from 'semver'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const failures = []
 
+/**
+ * Tools the QA preset's native registry admits: its own four, then the eleven
+ * dsh-free-search 1.2.1 tools. Pinned here so the patch, the verifier and the
+ * docs cannot drift apart silently.
+ */
+const ALLOWED_TOOLS = [
+  'read', 'read_image', 'web_search', 'web_fetch',
+  'advanced_search', 'cache_search', 'domain_search', 'free_search_test',
+  'multi_search', 'platform_search', 'research', 'scholar_citations',
+  'scholar_fulltext', 'video_search', 'weather',
+]
+
 /** Record a failed rule and keep checking, so one run lists every problem. */
 function check(condition, message) {
   if (!condition) failures.push(message)
@@ -52,6 +64,18 @@ const presetConfig = (Array.isArray(document) ? document : [])
   .find(row => row?.name === '@deepseek-ai/dsh-agent-preset')?.config
 const presetPlugins = Array.isArray(presetConfig?.plugins) ? presetConfig.plugins : []
 const rowOf = id => presetPlugins.find(plugin => plugin?.id === id)
+
+/* DSH 0.3.0-rc.3+ lets a preset own a native root registry with an allow list.
+   That row is what removes host-registered and third-party tools the QA mode
+   never declared; `allow` itself is the whole contract, so pin its exact set. */
+const registryRow = rowOf('tool-registry-native')
+check(registryRow?.name === '@deepseek-ai/dsh-tool-registry-native',
+  'the preset must mount @deepseek-ai/dsh-tool-registry-native as row "tool-registry-native"')
+const allowedTools = registryRow?.config?.allow
+check(Array.isArray(allowedTools)
+  && allowedTools.length === ALLOWED_TOOLS.length
+  && ALLOWED_TOOLS.every(name => allowedTools.includes(name)),
+  `tool-registry-native.allow must list exactly the ${ALLOWED_TOOLS.length} QA tools (got ${JSON.stringify(allowedTools)})`)
 
 if (typeof patchPath === 'string') {
   check(Array.isArray(document) && document.length > 0, `${patchPath} must be a non-empty YAML array`)
@@ -323,15 +347,18 @@ if (semver.validRange(nodeRange) !== null) {
     `engines.node must floor at >=22.15 (got ${nodeRange}): the verifier needs zlib.zstdDecompressSync`)
 }
 
-/* The corpus this preset was verified against: 0.2.2-rc.5 for the original
-   row set, and 0.3.0-rc.2 after rechecking every mounted package's config
-   schema. The 0.4 line is untested and must stay unclaimed. */
+/* The corpus this preset was verified against: 0.3.0-rc.4. The mounted
+   tool-registry-native row relies on config.allow, added in 0.3.0-rc.3, so
+   older runtimes (and the 0.2 line) are no longer claimed. The 0.4 line is
+   untested and must stay unclaimed. */
 if (semver.validRange(dshRange) !== null) {
   const floor = semver.minVersion(dshRange)
-  check(floor !== null && semver.gte(floor, '0.2.2-rc.3'),
-    `engines.dsh must floor at >=0.2.2-rc.3 (got ${dshRange})`)
-  check(semver.satisfies('0.2.2-rc.5', dshRange) && semver.satisfies('0.3.0-rc.2', dshRange),
-    `engines.dsh must accept the verified runtimes 0.2.2-rc.5 and 0.3.0-rc.2 (got ${dshRange})`)
+  check(floor !== null && semver.gte(floor, '0.3.0-rc.4'),
+    `engines.dsh must floor at >=0.3.0-rc.4 (got ${dshRange})`)
+  check(semver.satisfies('0.3.0-rc.4', dshRange),
+    `engines.dsh must accept the verified runtime 0.3.0-rc.4 (got ${dshRange})`)
+  check(!semver.satisfies('0.3.0-rc.2', dshRange) && !semver.satisfies('0.2.2-rc.5', dshRange),
+    `engines.dsh must not claim runtimes without tool-registry-native.allow (got ${dshRange})`)
   check(semver.validRange(`${dshRange} 0.4.0`) === null || !semver.satisfies('0.4.0', dshRange),
     `engines.dsh must not claim the untested 0.4 line (got ${dshRange})`)
 }

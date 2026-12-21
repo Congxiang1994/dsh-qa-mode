@@ -14,14 +14,14 @@ npm run stats     # 使用量追踪：抓一次下载数并判断数字是真人
 
 ## 三层校验，缺一不可
 
-**`npm run check`（`scripts/validate.mjs`）** 证明声明是合式的。它校验 manifest、patch 结构、preset 的 order/插件列表、locale、icon、`files` 与 `engines`，并逐字核对中文文档引用的系统提示词与 `cordis.patch.yml` 一致。但它证明不了声明真的产出了承诺的组合——预设按「活下来的行」装配，行写错了也照样装得上。
+**`npm run check`（`scripts/validate.mjs`）** 证明声明是合式的。它校验 manifest、patch 结构、preset 的 order/插件列表、`tool-registry-native.allow` 恰好是 15 个约定工具名、locale、icon、`files` 与 `engines`，并逐字核对中文文档引用的系统提示词与 `cordis.patch.yml` 一致。但它证明不了声明真的产出了承诺的组合——预设按「活下来的行」装配，行写错了也照样装得上。
 
 **`npm run verify`（`scripts/verify-session.mjs`）** 补这一段：读 `~/.dsh/sessions/` 里最近一次问答模式会话的**最后一条** `request/header` 与系统提示词，断言四件事：
 
 - 该请求确实跑的是 `qa` 预设（按会话内最后一次 `agent-preset/selected` 判定，不是按会话创建时的预设）
-- 只读工具在、任何写文件/执行/委派工具都不在
+- 只读工具在、任何写文件/执行/委派工具都不在，且工具集不超出 `allow` 白名单（宿主泄漏的 `create_worktree` 等直接算失败）
 - 人格里的关键规则真的到了模型手上
-- 请求体积仍在预算内（系统提示词 ≤ 900 字符、工具 schema ≤ 12500 字节、工具数 ≤ 18）
+- 请求体积仍在预算内（系统提示词 ≤ 900 字符、工具 schema ≤ 11300 字节、工具数 ≤ 16）
 
 `npm run verify -- --all` 检查全部历史问答会话。
 
@@ -89,7 +89,7 @@ node scripts/check-indexes.mjs --self-test   # 索引判定逻辑，不联网
 
 自我验证包括：预设归因（会话中途切模式必须解析到最后一次请求用的预设）、预算下限（预算不得低于实测）、索引版本比较（数组顺序颠倒不得改变结论）。
 
-`release.sh` 每次发版都会跑 verifier 的 self-test。
+`release.sh` 每次发版都会跑 verifier 的 self-test。DSH 0.3.0-rc.4 起系统消息按提示词段落存成多个 content block，`measure.mjs` 与 `verify-session.mjs` 会把所有文本块拼起来再量，而不是只读第一块。
 
 ## 硬约束
 
