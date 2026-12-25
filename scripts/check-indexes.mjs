@@ -40,10 +40,10 @@ const SOURCES = [
   { id: 11, name: 'dsh-plugin-catalog (npm)', url: 'https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json', kind: 'mirror' },
   { id: 12, name: 'KUN-NNN mirror', url: 'https://kun-nnn.github.io/dsh-plugin-market-index/index.json', kind: 'mirror' },
   { id: 13, name: 'dpharness.com', url: 'https://dpharness.com/market/index.json', kind: 'auto' },
-  { id: 14, name: 'Sher-ryKarl/dsh-market-index', url: 'https://gcore.jsdelivr.net/gh/Sher-ryKarl/dsh-market-index@main/market-index.json', kind: 'auto' },
-  { id: 15, name: 'gougou1993', url: 'https://gougou1993.github.io/gougou1993-dsh-plugin-index-repo/index.json', kind: 'manual' },
-  { id: 16, name: 'tacyzo/dsh-plugins', url: 'https://raw.githubusercontent.com/tacyzo/dsh-plugins/main/index.json', kind: 'manual' },
-  { id: 17, name: '18620015382/dsh-plugin-index', url: 'https://cdn.jsdelivr.net/gh/18620015382/dsh-plugin-index@main/index.json', kind: 'manual' },
+  { id: 14, name: 'Sher-ryKarl/dsh-market-index', url: 'https://gcore.jsdelivr.net/gh/Sher-ryKarl/dsh-market-index@main/market-index.json', kind: 'auto', optional: true },
+  { id: 15, name: 'gougou1993', url: 'https://gougou1993.github.io/gougou1993-dsh-plugin-index-repo/index.json', kind: 'manual', optional: true },
+  { id: 16, name: 'tacyzo/dsh-plugins', url: 'https://raw.githubusercontent.com/tacyzo/dsh-plugins/main/index.json', kind: 'manual', optional: true },
+  { id: 17, name: '18620015382/dsh-plugin-index', url: 'https://cdn.jsdelivr.net/gh/18620015382/dsh-plugin-index@main/index.json', kind: 'manual', optional: true },
 ];
 
 function pickVersion(entry) {
