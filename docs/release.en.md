@@ -2,7 +2,7 @@
 
 > One command runs the whole chain. Any step that cannot be proven exits non-zero — "it ran" is not "it shipped".
 
-> Standing rule: after every code change, push to `origin`, bump/publish a new version on npm, and update this machine's profile to that exact version without asking again.
+> Standing rule: after every code change, push to `origin`, bump/publish a new version on npm, submit/sync it to the mainstream DSH plugin market indexes, and update this machine's profile to that exact version without asking again.
 
 ## One-command release
 
