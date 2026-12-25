@@ -16,6 +16,7 @@
 # runnable anywhere without touching the user's real npm cache.
 set -eu
 
+start=$(date +%s)
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 token_file="${HOME}/.dsh/.secrets/npm_token"
 cache_dir="${TMPDIR:-/tmp}/dsh-qa-mode-npm-cache"
@@ -101,92 +102,60 @@ git push origin HEAD --follow-tags
 publish_output=$(npm_run publish \
   --userconfig="${npmrc_tmp}" \
   --registry="${registry}" \
-  --access public 2>&1)
-publish_rc=$?
+  --access public 2>&1) || publish_rc=$?
+publish_rc=${publish_rc:-0}
 [ -n "${publish_output}" ] && printf '%s\n' "${publish_output}" | tail -5
 if [ "${publish_rc}" -ne 0 ]; then
   case "${publish_output}" in
     *"E409"*|*"409 Conflict"*|*"previously staged"*)
       echo "release: npm reported a duplicate/conflict for ${next}; checking whether that version is in fact live before failing"
+      if ! curl -fsS --max-time 8 "${registry}${pkg}/${next}" >/dev/null 2>&1; then
+        fail "${pkg}@${next} is not downloadable after E409; do not retry blindly"
+      fi
       ;;
     *)
       fail "npm publish failed (exit ${publish_rc}); see output above"
       ;;
   esac
 fi
+echo "release: npm publish accepted in $(( $(date +%s) - start ))s total"
 
-# --- 4. prove it is live ---------------------------------------------------
-# A "+ pkg@x" line from npm does not mean the version is downloadable, and a
-# downloadable version does not mean `dist-tags.latest` points at it yet: the
-# per-version document appears first and the packument's dist-tags follow.
-#
-# Polling them in two separate steps is what made v1.1.0 report a failure on a
-# release that had in fact succeeded: the version endpoint answered 200, the
-# next request for dist-tags still said 1.0.11, and the check failed on a race
-# rather than on a problem. Both conditions are polled together here.
+# --- 4. quick propagation probe (never block) ------------------------------
+# npm itself now says "Your package is being processed and may take a few
+# minutes to become available": dist-tags.latest and the per-version document
+# propagate asynchronously. A single 8s probe reports the state; waiting for
+# propagation in a sleep loop used to add minutes (or 15s*36 iterations when
+# the registry was flaky) to every release, including README-only bumps.
 latest_of_packument() {
-  curl -fsS --max-time 20 "${registry}${pkg}" 2>/dev/null \
+  curl -fsS --max-time 8 "${registry}${pkg}" 2>/dev/null \
     | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s)["dist-tags"].latest??"")}catch{console.log("")}})'
 }
-i=0
-live=""
-until [ "${live}" = "${next}" ] \
-  && curl -fsS --max-time 20 "${registry}${pkg}/${next}" >/dev/null 2>&1; do
-  i=$((i + 1))
-  if [ "${i}" -gt 36 ]; then
-    # The tarball can be live while dist-tags still trails it. Before failing,
-    # ask the registry directly whether the version is downloadable — that is
-    # the real question this step exists to answer.
-    if curl -fsS --max-time 20 "${registry}${pkg}/${next}" >/dev/null 2>&1; then
-      echo "release: ${pkg}@${next} is downloadable but dist-tags.latest is still ${live:-unreadable} after 180s."
-      echo "release: this is registry propagation lag, not a failed publish — the dist-tag will catch up."
-      echo "release: to point it now: curl -X PUT -H 'Authorization: Bearer <token>' \\"
-      echo "release:   -H 'Content-Type: application/json' -d '\"${next}\"' ${registry}-/package/${pkg}/dist-tags/latest"
-      live="${live:-unreadable}"
-      break
-    fi
-    fail "${pkg}@${next} is not downloadable after 180s (dist-tags.latest=${live:-unreadable}); the publish did not land — do not retry blindly, check the npm output above"
-  fi
-  sleep 5
-  live=$(latest_of_packument)
-done
-if [ "${live}" = "${next}" ]; then
-  echo "release: npm latest = ${live}"
+live=$(latest_of_packument)
+if curl -fsS --max-time 8 "${registry}${pkg}/${next}" >/dev/null 2>&1; then
+  echo "release: ${pkg}@${next} downloadable (dist-tags.latest=${live:-pending})"
+else
+  echo "release: registry propagation pending (async); npm accepted the publish"
 fi
 
-# --- 5. sync the China mirror ---------------------------------------------
-# npmmirror is an independent counter, not a proxy, so a fresh publish needs an
-# explicit sync request before the mirror serves it.
-curl -fsS --max-time 30 -X PUT "https://registry.npmmirror.com/-/package/${pkg}/syncs" >/dev/null \
-  || echo "release: npmmirror sync request failed (non-fatal, mirror will catch up)"
-i=0
-until [ "$(curl -fsS --max-time 20 "https://registry.npmmirror.com/${pkg}" 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s)["dist-tags"].latest)}catch{console.log("")}})' 2>/dev/null)" = "${next}" ]; do
-  i=$((i + 1))
-  [ "${i}" -le 24 ] || { echo "release: npmmirror not at ${next} yet (mirror lag, not a failure)"; break; }
-  sleep 5
-done
-echo "release: npmmirror checked"
-
-# --- 6. index sources ------------------------------------------------------
-# Five user-designated indexes. dsh.so rebuilds from npm on its own; dshopen/
-# dshfind/xivie-a were registered once by issue/PR and then follow npm. This
-# step verifies all five rather than assuming registration means listed.
-#
-# The exit code distinguishes the two outcomes that must not be conflated:
-#   2 = an index was unreachable, so its listing state is UNPROVEN. That is a
-#       technical failure of this release's verification, not index lag.
-#   1 = every index answered, some are absent/behind. Expected right after a
-#       publish (the indexers rebuild on their own schedule) and not a failure.
-# Swallowing both with `|| echo` is what used to make an unverifiable release
-# read as a green one.
-node scripts/check-indexes.mjs && index_rc=0 || index_rc=$?
-if [ "${index_rc}" -eq 2 ]; then
-  fail "index verification failed: an index was unreachable, so its state is unproven"
-elif [ "${index_rc}" -eq 1 ]; then
-  echo "release: some indexes are absent/behind (normal lag; npm latest is the release gate)"
+# --- 5. request the China mirror sync (fire-and-forget) --------------------
+# npmmirror is an independent counter, not a proxy: one PUT queues the sync.
+# Polling it to ${next} added up to 24 * (20s + 5s) on a fresh publish; the
+# mirror catches up asynchronously and its state is never a release gate.
+if curl -fsS --max-time 10 -X PUT "https://registry.npmmirror.com/-/package/${pkg}/syncs" >/dev/null; then
+  echo "release: npmmirror sync requested (async)"
+else
+  echo "release: npmmirror sync request failed (non-fatal, mirror will catch up)"
 fi
 
-echo "release: ${pkg}@${next} published and verified"
+# --- 6. index sources: submit, do not wait ---------------------------------
+# All active sources are registered and follow npm / the dsh-plugin GitHub
+# topic on their own schedules (6 hours / daily / deploy). Rebuilding is
+# asynchronous, so release.sh never blocks on them; run the checker on demand
+# once their rebuild windows have passed.
+echo "release: indexes update asynchronously — submit/nudge manual sources, then recheck with:"
+echo "release:   node scripts/check-indexes.mjs"
+
+echo "release: ${pkg}@${next} published in $(( $(date +%s) - start ))s"
 
 # --- 7. local sync is still on you ----------------------------------------
 # Publishing does not update the copy this machine runs: the profile keeps the

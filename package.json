@@ -48,7 +48,8 @@
     "measure": "node scripts/measure.mjs",
     "release": "./scripts/release.sh",
     "prepublishOnly": "node scripts/validate.mjs",
-    "stats": "node scripts/stats.mjs"
+    "stats": "node scripts/stats.mjs",
+    "indexes": "node scripts/check-indexes.mjs"
   },
   "engines": {
     "node": ">=22.15",

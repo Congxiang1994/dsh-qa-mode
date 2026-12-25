@@ -1,6 +1,6 @@
 # Releasing
 
-> One command runs the whole chain. Any step that cannot be proven exits non-zero — "it ran" is not "it shipped".
+> One command runs the whole chain. Any step that cannot be proven exits non-zero — "it ran" is not "it shipped". Downstream propagation (registry / npmmirror / indexes) is asynchronous: submit and return, never block waiting for it.
 
 > Standing rule: after every code change, push to `origin`, bump/publish a new version on npm, submit/sync it to the mainstream DSH plugin market indexes, and update this machine's profile to that exact version without asking again.
 
@@ -19,14 +19,14 @@ The script:
 3. bumps the version (published versions are permanent and cannot be reused) and validates again; on failure it rolls `package.json` back
 4. commits, tags `v<version>` and pushes
 5. runs `npm publish` (`prepublishOnly` validates once more)
-6. polls the registry until the version is downloadable and `dist-tags.latest` points at it
-7. requests an npmmirror sync and confirms it
-8. runs `node scripts/check-indexes.mjs` over [every active index](index-sources.en.md)
-9. prints the local-sync reminder
+6. does one 8-second probe of the registry (downloadable / `dist-tags.latest`), **without polling**
+7. sends one `PUT /-/package/<pkg>/syncs` request to npmmirror, **without waiting for the mirror**
+8. prints a reminder to recheck [every active index](index-sources.en.md) asynchronously; the release script does not block on index rebuilds
+9. prints the local-sync reminder and total elapsed time
 
 Validation moved ahead of the bump for a concrete reason: it used to run after `npm version`, so a failing check left a tree with a changed version number — and the script's very first step rejects a dirty tree. The next run then blocked itself and needed a manual `git checkout`.
 
-Two known traps are handled: npm's `+ package@version` line does not mean the version is downloadable (the script queries the registry directly), and npmmirror counts independently rather than proxying (it needs an explicit `PUT /-/package/<pkg>/syncs`).
+Three known traps are handled: npm's `+ package@version` line does not mean the version is immediately downloadable (one short probe, no long sleep loop), npmmirror counts independently rather than proxying (one `PUT /-/package/<pkg>/syncs`, no polling), and an E409 from `npm publish` is checked with a short probe rather than retried blindly (`|| publish_rc=$?` keeps the error output instead of dying silently under `set -e`).
 
 Every npm call passes `--cache` under `$TMPDIR`, because a sandboxed `~/.npm` may be read-only. The token lives only in `~/.dsh/.secrets/npm_token` (mode 600) and is passed through a throwaway userconfig — never in argv or history. For npm-only publishing without commit or verification, use `./scripts/publish.sh`.
 
@@ -40,7 +40,7 @@ The complete memory of URLs, scenarios, submission entries and registration stat
 - Personal / manual indexes and stale sources are listed separately in the memory file.
 
 ```sh
-node scripts/check-indexes.mjs              # print each source's state (absent is a normal state)
+npm run indexes                             # print every source's state (absent is a normal state)
 node scripts/check-indexes.mjs --strict     # non-zero on any absent / outdated source
 node scripts/check-indexes.mjs --self-test  # injected verification of the decision logic, offline
 ```

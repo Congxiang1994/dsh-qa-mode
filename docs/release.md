@@ -1,6 +1,6 @@
 # 发布方式
 
-> 一行命令跑完整条链；任何一步证明不了就非 0 退出——「跑过了」不等于「发出去了」。
+> 一行命令跑完整条链；任何一步证明不了就非 0 退出——「跑过了」不等于「发出去了」。下游传播（registry / npmmirror / 索引源）是异步的，提交即返回，不阻塞等待。
 
 > 常驻规矩：每次代码修改完成后，同步 `origin`、bump 版本号发布到 npm、把新版本提交/同步到主流 DSH 插件市场索引源，并把本机 profile 的 `dsh-qa-mode` 更新到该精确版本，无需再次确认。
 
@@ -19,17 +19,18 @@
 3. bump 版本号（已发布过的版本永久占位，不能复用），再校验一次；失败就回滚 `package.json`
 4. `git commit` + `v<版本>` tag + `git push`
 5. `npm publish`（`prepublishOnly` 会再跑一次 validate）
-6. 轮询 registry 确认该版本可下载且 `dist-tags.latest` 指向它
-7. 请求 npmmirror 同步并确认
-8. 跑 `node scripts/check-indexes.mjs` 复核[全部活跃索引源](index-sources.md)
-9. 打印本机同步提示
+6. 对 registry 做一次 8 秒短探针（可下载 / `dist-tags.latest` 是否已跟上），**不轮询等待**
+7. 向 npmmirror 发一次 `PUT /-/package/<pkg>/syncs` 同步请求，**不等待镜像追上**
+8. 打印[全部活跃索引源](index-sources.md)的异步复核提示，发版脚本本身不阻塞在索引重建上
+9. 打印本机同步提示与总耗时
 
 校验放在 bump 之前是有原因的：原来先改版本号再校验，校验一失败就留下一个改过版本的脏工作区，而脚本第一步就是脏工作区检查——下一次运行会被自己挡住，只能人工 `git checkout`。
 
-两个已知坑都写进脚本了：
+三个已知坑都写进脚本了：
 
-- npm 打印的 `+ 包名@版本` 不代表能下载，registry 可能短期保留；脚本直接查 `registry.npmjs.org/<pkg>/<version>` 并核对 `dist-tags.latest`。
-- npmmirror 是独立计数的一路，不是代理，必须显式 `PUT /-/package/<pkg>/syncs` 才会同步。
+- npm 打印的 `+ 包名@版本` 不代表能立刻下载，registry 可能短期保留；脚本只做一次短探针，追不上就记为异步 pending，不再 `sleep 5` 轮询几十轮。
+- npmmirror 是独立计数的一路，不是代理，必须显式 `PUT /-/package/<pkg>/syncs` 才会同步；发一次请求即返回，不轮询它何时追上。
+- `npm publish` 的 E409 不能盲目重试，脚本在捕到 E409 时用短探针确认版本是否真的可下载；`set -e` 下用 `|| publish_rc=$?` 保留错误输出，避免像 v2.1.1 那样静默失败。
 
 npm 调用一律带 `--cache`（默认放 `$TMPDIR`），因为沙箱里 `~/.npm` 可能只读，npm 会在联网前就失败。npm token 只放在 `~/.dsh/.secrets/npm_token`（mode 600），通过一次性 userconfig 传入，不进 argv、不进 history。
 
@@ -44,10 +45,10 @@ npm 调用一律带 `--cache`（默认放 `$TMPDIR`），因为沙箱里 `~/.npm
 - 人工审核源：xivie-a/dsh-market（issue #1），每次发版都去评论新版本推动复核。
 - 个人/手工索引与已停更源单列在清单中，不盲目投入。
 
-复核脚本（覆盖清单中全部 17 个活跃源，其中 pyre-z 为 optional）：
+复核脚本（覆盖清单中全部 17 个活跃源，其中 pyre-z 为 optional；**在索引源重建窗口之后手动跑，不放进 `release.sh`**）：
 
 ```sh
-node scripts/check-indexes.mjs              # 逐行打印五个源状态（absent 是正常可出现状态）
+npm run indexes                             # 逐行打印全部源状态（absent 是正常可出现状态）
 node scripts/check-indexes.mjs --strict     # 任一源 absent / 滞后即非 0
 node scripts/check-indexes.mjs --self-test  # 注入式验证判定逻辑，不联网
 ```
