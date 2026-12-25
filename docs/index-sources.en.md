@@ -23,7 +23,7 @@
 
 | Source | URL / entry | Scenario | Registration | On every release |
 |---|---|---|---|---|
-| dsh.so full market | `https://cdn.dsh.so/market/index.json` | Install-verified + security-audited, most popular | Auto rebuild from npm / GitHub topic | Wait and recheck; no external submit API (`www.dsh.so/api/submit` accepts only internal schema) |
+| dsh.so full market | `https://cdn.dsh.so/market/index.json`; submit API `POST https://www.dsh.so/api/submit` ([Submit a Plugin](https://www.dsh.so/submit/)) | Install-verified + security-audited, most popular | Auto rebuild from npm / GitHub topic, **and active submission supported** | Every release submits a schema-valid entry via `npm run submit-indexes`; do not rely on auto-pull |
 | dsh.so top rank | `https://cdn.dsh.so/market/top-rank.json` | Top 200 of six boards | Auto | Recheck; absence from the ranking is not a failure |
 | dsh.so search feed | `https://cdn.dsh.so/plugins-index.json` | Full-site search data (not format 1) | Auto | Recheck the version in `install` |
 | dshopen | `https://dshopen.org/index.json`; [polang233/dsh-plugin-index#804](https://github.com/polang233/dsh-plugin-index/issues/804) | Chinese community market, friendly domestic access | #804 listed, follows npm | Recheck; if stale past its cycle, comment on #804 |
@@ -50,10 +50,24 @@
 
 ## 5. On every release
 
-1. `./scripts/release.sh <bump>`: validate, bump, commit/tag/push, `npm publish`, registry / npmmirror checks.
-2. Actively submit / nudge manual sources: comment the new version on [xivie-a/dsh-market#1](https://github.com/xivie-a/dsh-market/issues/1); if description or compatibility changed, open a PR on `awesome-dsh-plugin` updating `data/plugins/Congxiang1994__dsh-qa-mode.yml`.
-3. Run `node scripts/check-indexes.mjs` (covers all 17 active sources, pyre-z optional) and record `listed@<version>` / `outdated@<version>` / `absent` / `unreachable` for each. Lag right after publishing is normal for auto-rebuilt sources (6-hour / daily / deploy-triggered).
-4. If a source stays stale beyond its rebuild cycle, file/update an issue or PR there, and add any new entry point to this file and `scripts/check-indexes.mjs`.
-5. Follow [Sync the local machine after release](release.md#a-release-leaves-this-machine-on-the-old-version) to update this machine's profile to that exact version.
+**Standing rule: actively re-publish to every index source on every release, whether or not it auto-pulls npm `latest`.** Auto-pull is a fallback, not a reason to skip submission; submissions are fire-and-forget and never block on rebuilds.
+
+`npm run submit-indexes` (`scripts/submit-indexes.mjs`) submits in parallel to every channel with a public entry:
+
+| Channel | Action |
+|---|---|
+| dsh.so `/api/submit` | POST schema-valid entry + npm package name |
+| npmmirror | `PUT /-/package/dsh-qa-mode/syncs` |
+| [xivie-a/dsh-market#1](https://github.com/xivie-a/dsh-market/issues/1) | Comment the new version to nudge manual review |
+| [polang233/dsh-plugin-index#804](https://github.com/polang233/dsh-plugin-index/issues/804) | Reply with the new version on the original issue (maintainers accept replies even on closed issues) |
+| [hikariming/dshfind#96](https://github.com/hikariming/dshfind/pull/96) | Reply with the new version on the original PR |
+| [awesome-dsh-plugin#18920](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/18920) | Comment to nudge a catalog refresh; open a PR touching only our own YAML if description/compatibility changed |
+
+Sources without a per-version public submit API (dsh.so top-rank/feed, awesome mirrors, dpharness, Sher-ryKarl, 1024 Store, personal indexes) follow upstream or npm / GitHub topic. Recheck them on demand with `npm run indexes`; if one stays stale past its cycle, file/update an issue or PR and add the new entry point here and to the scripts.
+
+1. `./scripts/release.sh <bump>`: validate, bump, commit/tag/push, `npm publish`, quick registry probe, `npm run submit-indexes` (non-blocking).
+2. If description or compatibility changed, open a PR on `awesome-dsh-plugin` updating `data/plugins/Congxiang1994__dsh-qa-mode.yml`; add any newly discovered submit channel to `scripts/submit-indexes.mjs` and this file.
+3. After rebuild windows pass, run `npm run indexes` (covers all 17 active sources, pyre-z optional) and record `listed@<version>` / `outdated@<version>` / `absent` / `unreachable` for each.
+4. Follow [Sync the local machine after release](release.md#a-release-leaves-this-machine-on-the-old-version) to update this machine's profile to that exact version.
 
 > Reporting rule: npm `dist-tags.latest` is the sole criterion of a successful publish; index lag is not a publish failure, but every source's status must be reported honestly.

@@ -2,7 +2,7 @@
 
 > One command runs the whole chain. Any step that cannot be proven exits non-zero — "it ran" is not "it shipped". Downstream propagation (registry / npmmirror / indexes) is asynchronous: submit and return, never block waiting for it.
 
-> Standing rule: after every code change, push to `origin`, bump/publish a new version on npm, submit/sync it to the mainstream DSH plugin market indexes, and update this machine's profile to that exact version without asking again.
+> Standing rule: after every code change, push to `origin`, bump/publish a new version on npm, **actively re-publish to every index source (regardless of whether it auto-pulls npm latest)**, and update this machine's profile to that exact version without asking again.
 
 ## One-command release
 
@@ -21,7 +21,7 @@ The script:
 5. runs `npm publish` (`prepublishOnly` validates once more)
 6. does one 8-second probe of the registry (downloadable / `dist-tags.latest`), **without polling**
 7. sends one `PUT /-/package/<pkg>/syncs` request to npmmirror, **without waiting for the mirror**
-8. prints a reminder to recheck [every active index](index-sources.en.md) asynchronously; the release script does not block on index rebuilds
+8. runs `npm run submit-indexes` to actively re-publish the new version to every index source with a public entry (**never skipping a source because it auto-pulls npm latest**); submission is fire-and-forget and never blocks on rebuilds
 9. prints the local-sync reminder and total elapsed time
 
 Validation moved ahead of the bump for a concrete reason: it used to run after `npm version`, so a failing check left a tree with a changed version number — and the script's very first step rejects a dirty tree. The next run then blocked itself and needed a manual `git checkout`.
@@ -30,7 +30,7 @@ Three known traps are handled: npm's `+ package@version` line does not mean the 
 
 Every npm call passes `--cache` under `$TMPDIR`, because a sandboxed `~/.npm` may be read-only. The token lives only in `~/.dsh/.secrets/npm_token` (mode 600) and is passed through a throwaway userconfig — never in argv or history. For npm-only publishing without commit or verification, use `./scripts/publish.sh`.
 
-## All index sources: submit and recheck on every release
+## All index sources: actively re-publish on every release
 
 The complete memory of URLs, scenarios, submission entries and registration status lives in **[DSH Plugin Market Index Sources](index-sources.en.md)** (Chinese [index-sources.md](index-sources.md)). Groups:
 
@@ -57,7 +57,7 @@ The script's exit code separates two outcomes that must not be conflated, and `r
 
 Version comparison uses the **highest SemVer** in the `versions` array, not `versions[0]`. The ordering of that array is nowhere documented, and depending on it would turn "the index re-sorted its array" into a false "this version is behind".
 
-Besides rechecking, actively submit/nudge the sources that need human action (comment the new version on xivie-a#1, open a PR on `awesome-dsh-plugin` when the entry needs updating), and add any newly discovered source to both `scripts/check-indexes.mjs` and the [project memory](index-sources.en.md). `www.dsh.so/api/submit` accepts only the indexer's internal schema from outside callers; do not try to satisfy its field errors.
+`npm run submit-indexes` submits in parallel to all six channels with a public entry: dsh.so `/api/submit`, npmmirror sync, xivie-a#1, dshopen#804, dshfind#96 and awesome-dsh-plugin#18920. Add any newly discovered submit channel to `scripts/submit-indexes.mjs` and the [project memory](index-sources.en.md). Mirrors without a per-version submit API follow upstream or npm / GitHub topic; recheck them on demand with `npm run indexes`.
 
 ## A release leaves this machine on the old version
 

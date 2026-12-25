@@ -104,7 +104,7 @@ node scripts/check-indexes.mjs --self-test   # 索引判定逻辑，不联网
 - 保留 `package.json` 的 `author` 字段，插件市场靠它显示作者。
 - **`files` 里不放 `scripts/`**：开发脚本 import `yaml`、`semver` 这些 devDependencies，打进包里装完就跑不起来。validate 有断言禁止。
 - npm 调用带 `--cache` 到 `$TMPDIR`；非交互脚本不依赖 `.bashrc`。
-- **改完必须同步远端、发布、提交全部索引源并更新本机**：每次完成代码修改后，把改动提交并推送到 `origin`，再 bump 一个比 npm 上已发布版本更高的版本号（已发布版本永久占位，不能复用），用 `./scripts/release.sh` 跑完整条链（commit + tag + push + `npm publish` + registry / npmmirror / 索引核对）；随后按[索引源清单（项目记忆）](index-sources.md)把新版本主动提交/同步到**所有**活跃 DSH 插件市场索引源（含 `awesome-dsh-plugin` 上游及其镜像、`dsh.so`、`dshopen.org`、`dshfind.com`、`xivie-a.github.io`、`dpharness.com`、应用内 `dshmarket` 等；自动重建的复核、需人工的提 PR/issue 或评论新版本），并跑 `node scripts/check-indexes.mjs` 复核全部源；最后按[发完版还要同步本机](release.md#发完版还要同步本机)把本机 profile 的 `dsh-qa-mode` 从 `link:` / 旧版本换成刚发布的精确版本并核对 `preset-qa` 为 `active`。这四条是常驻授权，不必每次再问；任何一步失败（例如缺少 `~/.dsh/.secrets/npm_token`）要如实报告，不能把「跑过了」当成「发出去了」。流程见[发布方式](release.md)。
+- **改完必须同步远端、发布、向全部索引源重新发布并更新本机**：每次完成代码修改后，把改动提交并推送到 `origin`，再 bump 一个比 npm 上已发布版本更高的版本号（已发布版本永久占位，不能复用），用 `./scripts/release.sh` 跑完整条链（commit + tag + push + `npm publish` + registry 短探针 + `npm run submit-indexes`）；**所有索引源都要主动重新发布一遍，不管它是不是会自动拉取 npm `latest`**（见[索引源清单（项目记忆）](index-sources.md)），提交即返回、不阻塞等待重建；按需跑 `npm run indexes` 复核全部 17 个活跃源；最后按[发完版还要同步本机](release.md#发完版还要同步本机)把本机 profile 的 `dsh-qa-mode` 从 `link:` / 旧版本换成刚发布的精确版本并核对 `preset-qa` 为 `active`。这四条是常驻授权，不必每次再问；任何一步失败（例如缺少 `~/.dsh/.secrets/npm_token`）要如实报告，不能把「跑过了」当成「发出去了」。流程见[发布方式](release.md)。
 
 ## 文档结构
 

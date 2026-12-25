@@ -11,6 +11,7 @@ this is a plugin bundle, so the version tracks the declaration and the docs that
 
 ### Changed
 
+- **Every release actively re-publishes to all index sources**: `scripts/submit-indexes.mjs` (`npm run submit-indexes`) submits the new version in parallel to `dsh.so /api/submit`, npmmirror sync, and the registration threads of xivie-a/dsh-market#1, polang233/dsh-plugin-index#804, hikariming/dshfind#96 and awesome-dsh-plugin#18920 — regardless of whether a source also auto-pulls npm latest. Wired into `release.sh` as a non-blocking step; `npm run indexes` remains the on-demand check.
 - **Non-blocking release**: `scripts/release.sh` no longer polls npm `dist-tags.latest` (up to 36 × 20s + 5s), npmmirror (up to 24 × 20s + 5s), or the 17 index sources. It does one 8-second registry probe, sends one npmmirror sync `PUT`, reports total elapsed time, and leaves index rechecks to `npm run indexes` on demand. Also fixed `set -e` swallowing `npm publish` error output on E409.
 
 - **`engines.dsh` `>=0.3.0-rc.4 <0.4.0-0` → `>=0.3.0-rc.4`.** DSH disables a bundle whose version requirement rejects the running version; with `selectedDefault: qa` in the profile, that also removed the `qa` preset and made every new session fail with `agent-preset/not-found`. Only the technical floor (`tool-registry-native.allow`, added in 0.3.0-rc.3) remains, so DSH upgrades through 0.4 / 1.x keep Q&A mode loaded. `validate.mjs` now pins that floor and rejects any upper ceiling instead of pinning "0.4 untested".

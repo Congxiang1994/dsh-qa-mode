@@ -49,7 +49,8 @@
     "release": "./scripts/release.sh",
     "prepublishOnly": "node scripts/validate.mjs",
     "stats": "node scripts/stats.mjs",
-    "indexes": "node scripts/check-indexes.mjs"
+    "indexes": "node scripts/check-indexes.mjs",
+    "submit-indexes": "node scripts/submit-indexes.mjs"
   },
   "engines": {
     "node": ">=22.15",

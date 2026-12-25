@@ -2,7 +2,7 @@
 
 > 一行命令跑完整条链；任何一步证明不了就非 0 退出——「跑过了」不等于「发出去了」。下游传播（registry / npmmirror / 索引源）是异步的，提交即返回，不阻塞等待。
 
-> 常驻规矩：每次代码修改完成后，同步 `origin`、bump 版本号发布到 npm、把新版本提交/同步到主流 DSH 插件市场索引源，并把本机 profile 的 `dsh-qa-mode` 更新到该精确版本，无需再次确认。
+> 常驻规矩：每次代码修改完成后，同步 `origin`、bump 版本号发布到 npm、**主动向所有索引源重新发布一遍（不管它是否自动拉取 npm latest）**，并把本机 profile 的 `dsh-qa-mode` 更新到该精确版本，无需再次确认。
 
 ## 一条命令发版
 
@@ -21,7 +21,7 @@
 5. `npm publish`（`prepublishOnly` 会再跑一次 validate）
 6. 对 registry 做一次 8 秒短探针（可下载 / `dist-tags.latest` 是否已跟上），**不轮询等待**
 7. 向 npmmirror 发一次 `PUT /-/package/<pkg>/syncs` 同步请求，**不等待镜像追上**
-8. 打印[全部活跃索引源](index-sources.md)的异步复核提示，发版脚本本身不阻塞在索引重建上
+8. `npm run submit-indexes` 并行向全部有公开入口的索引源主动重新发布当前版本（**不因「它会自动拉取 npm latest」而跳过**），提交即返回，不阻塞等待重建
 9. 打印本机同步提示与总耗时
 
 校验放在 bump 之前是有原因的：原来先改版本号再校验，校验一失败就留下一个改过版本的脏工作区，而脚本第一步就是脏工作区检查——下一次运行会被自己挡住，只能人工 `git checkout`。
@@ -36,7 +36,7 @@ npm 调用一律带 `--cache`（默认放 `$TMPDIR`），因为沙箱里 `~/.npm
 
 只想发 npm（不提交、不验活）时用 `./scripts/publish.sh`。
 
-## 全部索引源：每次发版都提交并复核
+## 全部索引源：每次发版都主动重新发布
 
 完整清单、场景、提交入口与登记状态见 **[DSH 插件市场索引源清单（项目记忆）](index-sources.md)**（英文 [index-sources.en.md](index-sources.en.md)）。核心分组：
 
@@ -65,7 +65,7 @@ node scripts/check-indexes.mjs --self-test  # 注入式验证判定逻辑，不�
 
 版本比较取 `versions` 数组里 **SemVer 最大的那个**，不是 `versions[0]`。索引的排序方式没有文档约定，依赖它会让"数组顺序变了"被误报成"版本滞后了"。
 
-发版时除复核外，还要按清单主动提交/推动需要人工处理的源（如 xivie-a#1 评论新版本、awesome-dsh-plugin 条目更新 PR），并把新发现的索引源补进 `scripts/check-indexes.mjs` 和 [项目记忆](index-sources.md)。`www.dsh.so/api/submit` 只收索引器内部完整 schema，外部调不通，不要照着报错凑字段。
+发版时 `npm run submit-indexes` 会并行提交 dsh.so `/api/submit`、npmmirror sync、xivie-a#1、dshopen#804、dshfind#96、awesome-dsh-plugin#18920 全部六个频道；发现新的提交入口就补进 `scripts/submit-indexes.mjs` 和 [项目记忆](index-sources.md)。没有逐版本公开提交 API 的镜像靠上游重建或 npm / GitHub topic 跟随，按需用 `npm run indexes` 复核。
 
 ## 发完版还要同步本机
 

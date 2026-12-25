@@ -23,7 +23,7 @@
 
 | 源 | 地址 / 入口 | 场景 | 登记状态 | 发版动作 |
 |---|---|---|---|---|
-| dsh.so 全量市场 | `https://cdn.dsh.so/market/index.json` | 安装验证 + 安全审计，最主流 | 自动从 npm / GitHub topic 重建 | 等待重建并复核；无外部提交 API（`www.dsh.so/api/submit` 只收内部 schema） |
+| dsh.so 全量市场 | `https://cdn.dsh.so/market/index.json`；提交 API `POST https://www.dsh.so/api/submit`（[Submit a Plugin](https://www.dsh.so/submit/)） | 安装验证 + 安全审计，最主流 | 自动从 npm / GitHub topic 重建，**也支持主动提交** | 每次发版用 `npm run submit-indexes` 构造 schema-valid entry 主动提交，不等自动拉取 |
 | dsh.so 精选榜单 | `https://cdn.dsh.so/market/top-rank.json` | 六榜各前 200 | 自动 | 复核即可，未进榜不代表失败 |
 | dsh.so 检索 feed | `https://cdn.dsh.so/plugins-index.json` | 全站检索数据（非 format 1） | 自动 | 复核 `install` 里的版本号 |
 | dshopen（开放插件市场） | `https://dshopen.org/index.json`；[polang233/dsh-plugin-index#804](https://github.com/polang233/dsh-plugin-index/issues/804) | 中文社区市场，国内访问友好 | #804 已收录，自动跟随 npm | 复核版本；若长期不跟随，去 #804 评论催更新 |
@@ -50,10 +50,24 @@
 
 ## 五、发版时的动作（每次新版本）
 
-1. `./scripts/release.sh <bump>`：校验、 bump、commit/tag/push、`npm publish`、registry / npmmirror 核对。
-2. 主动提交/推动人工源：在 [xivie-a/dsh-market#1](https://github.com/xivie-a/dsh-market/issues/1) 评论新版本号；若条目描述或兼容范围变化，向 `awesome-dsh-plugin` 提 PR 更新 `data/plugins/Congxiang1994__dsh-qa-mode.yml`。
-3. 跑 `node scripts/check-indexes.mjs`（脚本覆盖全部 17 个活跃源，其中 pyre-z 为 optional），记录每个源的 `listed@<版本>` / `outdated@<版本>` / `absent` / `unreachable`。自动重建源在发布后几分钟内滞后属正常，按各自周期（6 小时 / 每日 / 部署触发）复核。
-4. 若有源长期（超过其重建周期）不跟随，向对应仓库提 issue/PR 催更新，并把新入口补进本文与 `scripts/check-indexes.mjs`。
-5. 按 [发布方式](release.md#发完版还要同步本机) 把本机 profile 更新到该精确版本。
+**核心规矩：所有索引源都要主动重新发布一遍，不管它是不是会自动拉取 npm `latest`。** 自动拉取是兜底，不是跳过提交的理由；提交后不阻塞等待各源重建（异步）。
+
+`npm run submit-indexes`（`scripts/submit-indexes.mjs`）并行处理全部有公开入口的频道，提交即返回：
+
+| 频道 | 动作 |
+|---|---|
+| dsh.so `/api/submit` | POST 带 schema 的插件条目 + npm 包名 |
+| npmmirror | `PUT /-/package/dsh-qa-mode/syncs` 请求镜像同步 |
+| [xivie-a/dsh-market#1](https://github.com/xivie-a/dsh-market/issues/1) | 评论新版本号，推动人工审核 |
+| [polang233/dsh-plugin-index#804](https://github.com/polang233/dsh-plugin-index/issues/804) | 在原 Issue 回复新版本（维护约定：关闭的 Issue 也可回复） |
+| [hikariming/dshfind#96](https://github.com/hikariming/dshfind/pull/96) | 在原 PR 回复新版本 |
+| [awesome-dsh-plugin#18920](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/18920) | 评论提醒按最新 npm 元数据刷新目录；条目描述/兼容范围变化则另提 PR 改自己的 YAML |
+
+其余源（dsh.so 榜单/feed、awesome 各镜像、dpharness、Sher-ryKarl、1024 Store、个人索引）没有逐版本的公开提交 API，靠上游重建或 npm / GitHub topic 跟随；发版后按需跑 `npm run indexes` 复核，若某源长期不跟随就去对应仓库补提 issue/PR，并把新入口补进本文与脚本。
+
+1. `./scripts/release.sh <bump>`：校验、 bump、commit/tag/push、`npm publish`、registry 短探针、`npm run submit-indexes`（全部主动提交，不阻塞）。
+2. 若条目描述或兼容范围变化，向 `awesome-dsh-plugin` 提 PR 更新 `data/plugins/Congxiang1994__dsh-qa-mode.yml`；若发现新的提交入口，补进 `scripts/submit-indexes.mjs` 和本文。
+3. 索引源重建窗口过后按需跑 `npm run indexes`（覆盖全部 17 个活跃源，其中 pyre-z 为 optional），记录每个源的 `listed@<版本>` / `outdated@<版本>` / `absent` / `unreachable`。
+4. 按 [发布方式](release.md#发完版还要同步本机) 把本机 profile 更新到该精确版本。
 
 > 汇报口径：npm `dist-tags.latest` 是发布是否成功的唯一判据；索引滞后不算发布失败，但必须如实列出每个源的状态。

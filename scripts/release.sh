@@ -147,13 +147,14 @@ else
   echo "release: npmmirror sync request failed (non-fatal, mirror will catch up)"
 fi
 
-# --- 6. index sources: submit, do not wait ---------------------------------
-# All active sources are registered and follow npm / the dsh-plugin GitHub
-# topic on their own schedules (6 hours / daily / deploy). Rebuilding is
-# asynchronous, so release.sh never blocks on them; run the checker on demand
-# once their rebuild windows have passed.
-echo "release: indexes update asynchronously — submit/nudge manual sources, then recheck with:"
-echo "release:   node scripts/check-indexes.mjs"
+# --- 6. actively re-publish to all index sources (submit, never wait) -------
+# Every release actively submits to every channel with a public entry —
+# including sources that also auto-pull npm latest — so exposure does not
+# depend on someone else's rebuild schedule. Submission is parallel and
+# fire-and-forget; rebuilds remain asynchronous and are checked on demand.
+npm_run run submit-indexes || echo "release: some index submissions failed (non-fatal)"
+echo "release: indexes update asynchronously — recheck with:"
+echo "release:   npm run indexes"
 
 echo "release: ${pkg}@${next} published in $(( $(date +%s) - start ))s"
 
