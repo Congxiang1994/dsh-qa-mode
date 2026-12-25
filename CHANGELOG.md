@@ -5,6 +5,10 @@ this is a plugin bundle, so the version tracks the declaration and the docs that
 
 ## [Unreleased]
 
+### Added
+
+- **Full DSH plugin market index memory**: `docs/index-sources.md` / `docs/index-sources.en.md` record every active index source, its scenario, submission entry, registration status and stale sources. `scripts/check-indexes.mjs` now checks all 17 active sources (from 5) with parallel fetches, retries, and version extraction from `versions[]`, `install` commands and `version` fields; every release submits/updates manual sources and rechecks the full list.
+
 ### Changed
 
 - **`engines.dsh` `>=0.3.0-rc.4 <0.4.0-0` → `>=0.3.0-rc.4`.** DSH disables a bundle whose version requirement rejects the running version; with `selectedDefault: qa` in the profile, that also removed the `qa` preset and made every new session fail with `agent-preset/not-found`. Only the technical floor (`tool-registry-native.allow`, added in 0.3.0-rc.3) remains, so DSH upgrades through 0.4 / 1.x keep Q&A mode loaded. `validate.mjs` now pins that floor and rejects any upper ceiling instead of pinning "0.4 untested".

@@ -21,7 +21,7 @@ The script:
 5. runs `npm publish` (`prepublishOnly` validates once more)
 6. polls the registry until the version is downloadable and `dist-tags.latest` points at it
 7. requests an npmmirror sync and confirms it
-8. runs `node scripts/check-indexes.mjs` over the five indexes
+8. runs `node scripts/check-indexes.mjs` over [every active index](index-sources.en.md)
 9. prints the local-sync reminder
 
 Validation moved ahead of the bump for a concrete reason: it used to run after `npm version`, so a failing check left a tree with a changed version number — and the script's very first step rejects a dirty tree. The next run then blocked itself and needed a manual `git checkout`.
@@ -30,15 +30,14 @@ Two known traps are handled: npm's `+ package@version` line does not mean the ve
 
 Every npm call passes `--cache` under `$TMPDIR`, because a sandboxed `~/.npm` may be read-only. The token lives only in `~/.dsh/.secrets/npm_token` (mode 600) and is passed through a throwaway userconfig — never in argv or history. For npm-only publishing without commit or verification, use `./scripts/publish.sh`.
 
-## The five indexes: recheck on every release
+## All index sources: submit and recheck on every release
 
-| # | Index | Mechanism | On each release |
-|---|---|---|---|
-| 1 | `https://cdn.dsh.so/market/index.json` | official indexer rebuilds from npm | wait and recheck; an absent entry due to indexer threshold/lag is recorded, not a failure |
-| 2 | `https://cdn.dsh.so/market/top-rank.json` | official top-rank subset | recheck; not being ranked does not mean a failed release |
-| 3 | `https://dshopen.org/index.json` | `polang233/dsh-plugin-index` issue + npm rebuild | registered (#804); confirm entry and version follow latest |
-| 4 | `https://api.dshfind.com/market/dsh-index.json` | daily sync from GitHub `dsh-plugin` topic | PR adding the repo to `MANUAL_REPOS` (hikariming/dshfind#96); confirm entry and version |
-| 5 | `https://xivie-a.github.io/dsh-market/index.json` | manual review, issue, 6-hour rebuild | issue filed (xivie-a/dsh-market#1); confirm entry and version |
+The complete memory of URLs, scenarios, submission entries and registration status lives in **[DSH Plugin Market Index Sources](index-sources.en.md)** (Chinese [index-sources.md](index-sources.md)). Groups:
+
+- `awesome-dsh-plugin` upstream YAML (`data/plugins/Congxiang1994__dsh-qa-mode.yml`, PR #18920): one entry drives awesome-dsh-plugin.com, dshmarket.com, dsh.works, the `dsh-plugin-catalog` npm/CDN package, pyre-z, KUN-NNN and other mirrors.
+- Auto-rebuilt sources: dsh.so full / top-rank / search feed, dshopen (#804), dshfind (PR #96), dpharness, Sher-ryKarl, following npm metadata and the GitHub `dsh-plugin` topic.
+- Manual review: xivie-a/dsh-market (issue #1) — comment the new version on every release to nudge review.
+- Personal / manual indexes and stale sources are listed separately in the memory file.
 
 ```sh
 node scripts/check-indexes.mjs              # print each source's state (absent is a normal state)
@@ -46,19 +45,19 @@ node scripts/check-indexes.mjs --strict     # non-zero on any absent / outdated 
 node scripts/check-indexes.mjs --self-test  # injected verification of the decision logic, offline
 ```
 
-Each source should report `listed@<version>` or `absent`. For `absent`, decide whether it means "not registered" (sources 3/4/5: file the issue/PR) or "indexer threshold/lag" (sources 1/2: record and wait). **Release success is judged only by npm `dist-tags.latest`; index lag is not a failure.**
+Each source reports `listed@<version>`, `outdated@<version>` or `absent`. For `absent`, use the memory file to decide whether it means "not registered / awaiting review" (file or update the issue/PR) or "indexer threshold/lag" (record and wait for the rebuild). **Release success is judged only by npm `dist-tags.latest`; index lag is not a failure.**
 
 The script's exit code separates two outcomes that must not be conflated, and `release.sh` treats them differently:
 
 | Exit | Meaning | What the release does |
 |---|---|---|
-| 0 | all five answered | record the state |
+| 0 | all sources answered | record the state |
 | 1 | some source is absent or behind | **not a failure** (indexers rebuild on their own schedule); print the note and continue |
 | 2 | a source was unreachable / bad JSON / npm latest unavailable | **exit non-zero**: the listing state is unproven and cannot pass as "shipped" |
 
 Version comparison uses the **highest SemVer** in the `versions` array, not `versions[0]`. The ordering of that array is nowhere documented, and depending on it would turn "the index re-sorted its array" into a false "this version is behind".
 
-Another source: [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) PR #18920 added a `data/plugins/Congxiang1994__dsh-qa-mode.yml` (its README is generated — do not hand-edit). `www.dsh.so/api/submit` accepts only the indexer's internal schema from outside callers; do not try to satisfy its field errors.
+Besides rechecking, actively submit/nudge the sources that need human action (comment the new version on xivie-a#1, open a PR on `awesome-dsh-plugin` when the entry needs updating), and add any newly discovered source to both `scripts/check-indexes.mjs` and the [project memory](index-sources.en.md). `www.dsh.so/api/submit` accepts only the indexer's internal schema from outside callers; do not try to satisfy its field errors.
 
 ## A release leaves this machine on the old version
 
@@ -79,4 +78,4 @@ An open session does not hot-switch — start a new one to run the new preset.
 
 ## Wrap-up checklist
 
-Report: version, measured `dist-tags.latest`, npmmirror state, the five indexes, the version installed in the local profile, and the commit hash. Clean up temporary files and background jobs.
+Report: version, measured `dist-tags.latest`, npmmirror state, every index source's state, the version installed in the local profile, and the commit hash. Clean up temporary files and background jobs.

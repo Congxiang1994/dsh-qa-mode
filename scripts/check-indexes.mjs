@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
- * 复核五个插件索引源是否收录 dsh-qa-mode，版本是否跟上 npm latest。
+ * 复核所有活跃 DSH 插件索引源是否收录 dsh-qa-mode，版本是否跟上 npm latest。
+ * 完整源清单与提交入口见 docs/index-sources.md（英文 docs/index-sources.en.md）。
  *
- *   node scripts/check-indexes.mjs             # 查五个源，逐行打印状态
+ *   node scripts/check-indexes.mjs             # 查全部源，逐行打印状态
  *   node scripts/check-indexes.mjs --strict    # 任一源 absent / 版本滞后即非 0
  *   node scripts/check-indexes.mjs --self-test # 注入式验证判定逻辑（不联网）
  *
  * 退出码约定：
- *   0  = 五个源都查询成功并输出状态（absent 是允许状态，由人判断是未登记还是索引器阈值）
+ *   0  = 所有源都查询成功并输出状态（absent 是允许状态，由人判断是未登记还是索引器阈值）
  *   1  = --strict 下有源未跟上（索引滞后，不是发布失败）
  *   2  = 技术性失败（网络 / JSON / npm latest 查不到）：状态未能证实
  */
@@ -28,9 +29,21 @@ try {
 const SOURCES = [
   { id: 1, name: 'cdn.dsh.so/market', url: 'https://cdn.dsh.so/market/index.json', kind: 'auto' },
   { id: 2, name: 'cdn.dsh.so/market/top-rank', url: 'https://cdn.dsh.so/market/top-rank.json', kind: 'auto' },
-  { id: 3, name: 'dshopen.org', url: 'https://dshopen.org/index.json', kind: 'registered' },
-  { id: 4, name: 'api.dshfind.com', url: 'https://api.dshfind.com/market/dsh-index.json', kind: 'pr#96' },
-  { id: 5, name: 'xivie-a.github.io', url: 'https://xivie-a.github.io/dsh-market/index.json', kind: 'issue#1' },
+  { id: 3, name: 'cdn.dsh.so/plugins-index', url: 'https://cdn.dsh.so/plugins-index.json', kind: 'feed' },
+  { id: 4, name: 'dshopen.org', url: 'https://dshopen.org/index.json', kind: 'registered' },
+  { id: 5, name: 'api.dshfind.com', url: 'https://api.dshfind.com/market/dsh-index.json', kind: 'pr#96' },
+  { id: 6, name: 'xivie-a.github.io', url: 'https://xivie-a.github.io/dsh-market/index.json', kind: 'issue#1' },
+  { id: 7, name: 'awesome-dsh-plugin', url: 'https://awesome-dsh-plugin.com/index.json', kind: 'upstream' },
+  { id: 8, name: 'dshmarket.com', url: 'https://dshmarket.com/index.json', kind: 'mirror' },
+  { id: 9, name: 'dsh.works', url: 'https://dsh.works/awesome-dsh-plugins/market/index.json', kind: 'mirror' },
+  { id: 10, name: 'pyre-z/dsh-plugin-catalog', url: 'https://cdn.jsdelivr.net/gh/pyre-z/dsh-plugin-catalog@main/index.json', kind: 'mirror', optional: true },
+  { id: 11, name: 'dsh-plugin-catalog (npm)', url: 'https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json', kind: 'mirror' },
+  { id: 12, name: 'KUN-NNN mirror', url: 'https://kun-nnn.github.io/dsh-plugin-market-index/index.json', kind: 'mirror' },
+  { id: 13, name: 'dpharness.com', url: 'https://dpharness.com/market/index.json', kind: 'auto' },
+  { id: 14, name: 'Sher-ryKarl/dsh-market-index', url: 'https://gcore.jsdelivr.net/gh/Sher-ryKarl/dsh-market-index@main/market-index.json', kind: 'auto' },
+  { id: 15, name: 'gougou1993', url: 'https://gougou1993.github.io/gougou1993-dsh-plugin-index-repo/index.json', kind: 'manual' },
+  { id: 16, name: 'tacyzo/dsh-plugins', url: 'https://raw.githubusercontent.com/tacyzo/dsh-plugins/main/index.json', kind: 'manual' },
+  { id: 17, name: '18620015382/dsh-plugin-index', url: 'https://cdn.jsdelivr.net/gh/18620015382/dsh-plugin-index@main/index.json', kind: 'manual' },
 ];
 
 function pickVersion(entry) {
@@ -54,13 +67,39 @@ function pickVersion(entry) {
   return values.reduce((best, x) => (semver.gt(x, best) ? x : best));
 }
 
+/** 不同源把版本放在 versions[]、install 命令或 version 字段里。 */
+function versionOf(entry) {
+  if (!entry) return null;
+  const fromVersions = pickVersion(entry);
+  if (fromVersions) return fromVersions;
+  if (typeof entry.install === 'string') {
+    const match = entry.install.match(new RegExp(`${PKG}@(\\d+\\.\\d+\\.\\d+[^\\s"']*)`));
+    if (match) return match[1];
+  }
+  return typeof entry.version === 'string' ? entry.version : null;
+}
+
 /** 纯判定函数，供联网复核与 self-test 共用。 */
 function classify(entry, latest) {
   if (!entry) return { state: 'absent', ok: false };
-  const version = pickVersion(entry);
+  const version = versionOf(entry);
   if (!version) return { state: 'listed@?', ok: false };
   if (version !== latest) return { state: `outdated@${version}`, ok: false };
   return { state: `listed@${version}`, ok: true };
+}
+
+/** 从任意索引 JSON（format 1 或 dsh.so 检索 feed）里定位本插件条目。 */
+function findEntry(data) {
+  const list = Array.isArray(data) ? data : (data?.plugins ?? data?.items ?? data?.entries ?? []);
+  if (!Array.isArray(list)) return undefined;
+  return list.find((p) => {
+    const names = [p?.name, p?.alias, p?.id, p?.title]
+      .filter((x) => typeof x === 'string')
+      .map((x) => x.toLowerCase());
+    return names.some((n) => n === PKG
+      || n.endsWith(`/${PKG}`)
+      || n.startsWith(`${PKG}-congxiang1994`));
+  });
 }
 
 function selfTest() {
@@ -77,6 +116,8 @@ function selfTest() {
     [{ versions: ['1.0.5', '1.0.6'] }, 'listed@1.0.6', true, 'bare strings'],
     [{ versions: { '1.0.6': {} } }, 'listed@1.0.6', true, 'object map'],
     [{ versions: [] }, 'listed@?', false, 'empty list'],
+    [{ install: 'dsh plugin --profile web add dsh-qa-mode@1.0.6' }, 'listed@1.0.6', true, 'dsh.so install feed'],
+    [{ version: '1.0.5' }, 'outdated@1.0.5', false, 'single version field'],
   ];
   let failed = 0;
   for (const [entry, expectState, expectOk, label] of cases) {
@@ -108,9 +149,18 @@ function selfTest() {
 }
 
 async function getJson(url) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(60_000) });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
+  let lastError;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(25_000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch (e) {
+      lastError = e;
+      if (attempt === 0) await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
+  throw lastError;
 }
 
 async function main() {
@@ -131,21 +181,25 @@ async function main() {
   }
   console.log(`npm latest = ${latest}`);
 
-  let technicalFailures = 0;
-  const notOk = [];
-  for (const s of SOURCES) {
+  const results = await Promise.all(SOURCES.map(async (s) => {
     try {
       const data = await getJson(s.url);
-      const entry = (data.plugins || []).find(
-        (p) => p.name === PKG || p.name?.toLowerCase().endsWith(`/${PKG}`),
-      );
-      const r = classify(entry, latest);
-      console.log(`${s.id}. ${s.name.padEnd(28)} ${r.state.padEnd(16)} [${s.kind}]`);
-      if (!r.ok) notOk.push(`${s.id}:${r.state}`);
+      return { s, r: classify(findEntry(data), latest) };
     } catch (e) {
-      console.log(`${s.id}. ${s.name.padEnd(28)} unreachable (${e.message})`);
-      technicalFailures += 1;
+      return { s, error: e.message };
     }
+  }));
+
+  let technicalFailures = 0;
+  const notOk = [];
+  for (const { s, r, error } of results) {
+    if (error !== undefined) {
+      console.log(`${s.id}. ${s.name.padEnd(28)} unreachable (${error})${s.optional ? ' [optional]' : ''}`);
+      if (!s.optional) technicalFailures += 1;
+      continue;
+    }
+    console.log(`${s.id}. ${s.name.padEnd(28)} ${r.state.padEnd(16)} [${s.kind}]`);
+    if (!r.ok) notOk.push(`${s.id}:${r.state}`);
   }
 
   if (technicalFailures > 0) {

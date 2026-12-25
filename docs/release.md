@@ -21,7 +21,7 @@
 5. `npm publish`（`prepublishOnly` 会再跑一次 validate）
 6. 轮询 registry 确认该版本可下载且 `dist-tags.latest` 指向它
 7. 请求 npmmirror 同步并确认
-8. 跑 `node scripts/check-indexes.mjs` 复核五个索引源
+8. 跑 `node scripts/check-indexes.mjs` 复核[全部活跃索引源](index-sources.md)
 9. 打印本机同步提示
 
 校验放在 bump 之前是有原因的：原来先改版本号再校验，校验一失败就留下一个改过版本的脏工作区，而脚本第一步就是脏工作区检查——下一次运行会被自己挡住，只能人工 `git checkout`。
@@ -35,17 +35,16 @@ npm 调用一律带 `--cache`（默认放 `$TMPDIR`），因为沙箱里 `~/.npm
 
 只想发 npm（不提交、不验活）时用 `./scripts/publish.sh`。
 
-## 五个索引源：每次发版都复核
+## 全部索引源：每次发版都提交并复核
 
-| # | 索引 | 收录机制 | 发版时要做什么 |
-|---|---|---|---|
-| 1 | `https://cdn.dsh.so/market/index.json` | 官方索引器从 npm 自动重建 | 等重建 + 复核版本；查不到若因索引器阈值/延迟，记入汇报，不当失败 |
-| 2 | `https://cdn.dsh.so/market/top-rank.json` | 官方榜单子集（16065 个插件里的一小部分） | 复核即可；没进榜不代表发布失败 |
-| 3 | `https://dshopen.org/index.json` | `polang233/dsh-plugin-index` issue + npm 自动重建 | 已登记（#804）；复核条目在、版本跟随 latest |
-| 4 | `https://api.dshfind.com/market/dsh-index.json` | 每日从 GitHub `dsh-plugin` topic 同步；topic 搜索超 1000 上限会截断漏仓 | 已提 PR 把仓库加进 `MANUAL_REPOS`（hikariming/dshfind#96）；复核条目在、版本对得上 |
-| 5 | `https://xivie-a.github.io/dsh-market/index.json` | 人工审核，issue 申请收录，每 6 小时重建 | 已提 issue（xivie-a/dsh-market#1）；复核条目在、版本跟随 latest |
+完整清单、场景、提交入口与登记状态见 **[DSH 插件市场索引源清单（项目记忆）](index-sources.md)**（英文 [index-sources.en.md](index-sources.en.md)）。核心分组：
 
-复核脚本：
+- `awesome-dsh-plugin` 上游 YAML（`data/plugins/Congxiang1994__dsh-qa-mode.yml`，PR #18920）：一处更新驱动 awesome-dsh-plugin.com、dshmarket.com、dsh.works、`dsh-plugin-catalog` npm/CDN、pyre-z、KUN-NNN 等镜像。
+- 自动重建源：dsh.so 全量/榜单/检索 feed、dshopen（#804）、dshfind（PR #96）、dpharness、Sher-ryKarl 等，靠 npm 元数据与 GitHub `dsh-plugin` topic 跟随。
+- 人工审核源：xivie-a/dsh-market（issue #1），每次发版都去评论新版本推动复核。
+- 个人/手工索引与已停更源单列在清单中，不盲目投入。
+
+复核脚本（覆盖清单中全部 17 个活跃源，其中 pyre-z 为 optional）：
 
 ```sh
 node scripts/check-indexes.mjs              # 逐行打印五个源状态（absent 是正常可出现状态）
@@ -53,19 +52,19 @@ node scripts/check-indexes.mjs --strict     # 任一源 absent / 滞后即非 0
 node scripts/check-indexes.mjs --self-test  # 注入式验证判定逻辑，不联网
 ```
 
-判定标准：五个源逐一报出 `listed@<版本>` 或 `absent`；`absent` 时判断是「未登记」（源 3/4/5：去补 issue/PR）还是「索引器阈值/延迟」（源 1/2：记录并等待）。**发布是否成功只看 npm `dist-tags.latest`，索引滞后不算失败。**
+判定标准：每个源逐一报出 `listed@<版本>`、`outdated@<版本>` 或 `absent`；`absent` 时按清单判断是「未登记/待审核」（去补 issue/PR 或催审核）还是「索引器阈值/延迟」（记录并等待重建）。**发布是否成功只看 npm `dist-tags.latest`，索引滞后不算失败。**
 
 脚本退出码区分两种情况，`release.sh` 也据此区别对待：
 
 | 退出码 | 含义 | 发版流程怎么处理 |
 |---|---|---|
-| 0 | 五个源都查到了 | 记账 |
+| 0 | 所有源都查到了 | 记账 |
 | 1 | 有源 absent 或版本滞后 | **不算失败**（索引器按自己的节奏重建），打印提示继续 |
 | 2 | 有源连不上 / JSON 解析失败 / npm latest 查不到 | **非 0 退出**：状态未能证实，不能当作"发出去了" |
 
 版本比较取 `versions` 数组里 **SemVer 最大的那个**，不是 `versions[0]`。索引的排序方式没有文档约定，依赖它会让"数组顺序变了"被误报成"版本滞后了"。
 
-其他曾登记过的源：[awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 的 PR #18920 只加了 `data/plugins/Congxiang1994__dsh-qa-mode.yml`（README 由脚本生成，不要手改），等维护者合并。`www.dsh.so/api/submit` 只收索引器内部完整 schema，外部调不通，不要照着报错凑字段。
+发版时除复核外，还要按清单主动提交/推动需要人工处理的源（如 xivie-a#1 评论新版本、awesome-dsh-plugin 条目更新 PR），并把新发现的索引源补进 `scripts/check-indexes.mjs` 和 [项目记忆](index-sources.md)。`www.dsh.so/api/submit` 只收索引器内部完整 schema，外部调不通，不要照着报错凑字段。
 
 ## 发完版还要同步本机
 
@@ -88,4 +87,4 @@ plugin_manager  install_bundle  target: dsh-qa-mode@<版本>
 
 ## 收尾汇报清单
 
-版本号、`dist-tags.latest` 实测值、npmmirror 状态、五个索引源状态、本机 profile 装的版本、commit hash。清掉本轮临时文件与后台任务。
+版本号、`dist-tags.latest` 实测值、npmmirror 状态、全部索引源状态、本机 profile 装的版本、commit hash。清掉本轮临时文件与后台任务。
