@@ -383,8 +383,11 @@ if (semver.validRange(nodeRange) !== null) {
 
 /* The corpus this preset was verified against: 0.3.0-rc.4. The mounted
    tool-registry-native row relies on config.allow, added in 0.3.0-rc.3, so
-   older runtimes (and the 0.2 line) are no longer claimed. The 0.4 line is
-   untested and must stay unclaimed. */
+   older runtimes (and the 0.2 line) are no longer claimed. There is deliberately
+   no upper bound: DSH disables a bundle whose engines.dsh rejects the running
+   version, removing the `qa` preset while profiles keep `selectedDefault: qa`
+   and making every new session fail with agent-preset/not-found. Keep only the
+   technical floor so routine DSH upgrades do not silently disable the mode. */
 if (semver.validRange(dshRange) !== null) {
   const floor = semver.minVersion(dshRange)
   check(floor !== null && semver.gte(floor, '0.3.0-rc.4'),
@@ -393,8 +396,12 @@ if (semver.validRange(dshRange) !== null) {
     `engines.dsh must accept the verified runtime 0.3.0-rc.4 (got ${dshRange})`)
   check(!semver.satisfies('0.3.0-rc.2', dshRange) && !semver.satisfies('0.2.2-rc.5', dshRange),
     `engines.dsh must not claim runtimes without tool-registry-native.allow (got ${dshRange})`)
-  check(semver.validRange(`${dshRange} 0.4.0`) === null || !semver.satisfies('0.4.0', dshRange),
-    `engines.dsh must not claim the untested 0.4 line (got ${dshRange})`)
+  /* DSH evaluates ranges with includePrerelease: true, so future prereleases
+     must pass as well; an upper ceiling is what breaks on every upgrade. */
+  for (const future of ['0.3.0-rc.5', '0.4.0-alpha.1', '0.4.0', '1.0.0']) {
+    check(semver.satisfies(future, dshRange, { includePrerelease: true }),
+      `engines.dsh must accept future DSH ${future} without an upper bound (got ${dshRange})`)
+  }
 }
 
 /* The behavioural verifier is part of the release: it is what proves the

@@ -89,7 +89,7 @@ Rules:
 
 ## Requirements
 
-- DSH `>=0.3.0-rc.4 <0.4.0-0` (declared in `engines.dsh`; 0.3.0-rc.4 reverified, the 0.4 line is untested. The allow-list uses `tool-registry-native.allow`, added in 0.3.0-rc.3, so the 0.2 line and 0.3.0-rc.2 or older are no longer claimed)
+- DSH `>=0.3.0-rc.4` (declared in `engines.dsh`; a floor with no upper bound, so DSH 0.4 / 1.x updates do not disable the bundle and break a profile whose `selectedDefault: qa` then fails new sessions with `agent-preset/not-found`. The allow-list uses `tool-registry-native.allow`, added in 0.3.0-rc.3, so the 0.2 line and 0.3.0-rc.2 or older are no longer claimed. The trade-off is that a future breaking DSH release will attempt to load the preset rather than cleanly refusing it)
 - The host composition must mount `dsh-tool-registry-native`, `dsh-tool-web`, `dsh-tool-fs`, `dsh-persona`, `dsh-time-context`, `dsh-compaction-basic`, `dsh-command-compact` and `dsh-compaction-tool-result-pruner`
 - Every shipped Web and Desktop profile satisfies this
 

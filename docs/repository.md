@@ -41,7 +41,7 @@ dsh-qa-mode/
 
 ## 关键文件
 
-**`package.json`**：`dsh.bundle.patch` 指向 `cordis.patch.yml`，这是它成为可安装 bundle 的根本。`engines.dsh` 限定 DSH 版本范围；`files` 决定 npm 包里带哪些文件（主 README 与 docs 都随包发布）。
+**`package.json`**：`dsh.bundle.patch` 指向 `cordis.patch.yml`，这是它成为可安装 bundle 的根本。`engines.dsh` 只声明 DSH 最低版本、不设上限，避免 DSH 升级后插件被禁用；`files` 决定 npm 包里带哪些文件（主 README 与 docs 都随包发布）。
 
 **`cordis.patch.yml`**：往 Loader 里插入 `@deepseek-ai/dsh-agent-preset`，工具约束、提示词、检索上限以及挂哪个位置插件都在这一个声明里。
 

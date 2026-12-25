@@ -104,7 +104,7 @@ node scripts/check-indexes.mjs --self-test   # 索引判定逻辑，不联网
 - 保留 `package.json` 的 `author` 字段，插件市场靠它显示作者。
 - **`files` 里不放 `scripts/`**：开发脚本 import `yaml`、`semver` 这些 devDependencies，打进包里装完就跑不起来。validate 有断言禁止。
 - npm 调用带 `--cache` 到 `$TMPDIR`；非交互脚本不依赖 `.bashrc`。
-- 改完就发布，流程见[发布方式](release.md)。
+- **改完必须同步远端并发布**：每次完成代码修改后，把改动提交并推送到 `origin`，再 bump 一个比 npm 上已发布版本更高的版本号（已发布版本永久占位，不能复用），用 `./scripts/release.sh` 跑完整条链（commit + tag + push + `npm publish` + registry / npmmirror / 索引核对）。这是常驻授权，不必每次再问；任何一步失败（例如缺少 `~/.dsh/.secrets/npm_token`）要如实报告，不能把「跑过了」当成「发出去了」。流程见[发布方式](release.md)。
 
 ## 文档结构
 

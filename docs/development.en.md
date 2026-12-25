@@ -107,7 +107,7 @@ The self-tests cover: preset attribution (a session switched mid-way must resolv
 - Keep the `author` field in `package.json` — the plugin market shows it.
 - **Do not publish `scripts/` in `files`**: the development scripts import `yaml` and `semver` from devDependencies, so an installed copy would fail with `ERR_MODULE_NOT_FOUND`. Validate asserts this.
 - Pass `--cache` under `$TMPDIR` to npm calls; non-interactive scripts must not depend on `.bashrc`.
-- Changes ship immediately under a standing authorization; see [Releasing](release.en.md).
+- **Every code change must be pushed and published**: after finishing any code modification, commit and push to `origin`, bump to a version higher than the latest already on npm (published versions are permanent and cannot be reused), and run `./scripts/release.sh` for the full chain (commit + tag + push + `npm publish` + registry / npmmirror / index checks). This is a standing authorization — no need to ask again each time. If any step fails (for example `~/.dsh/.secrets/npm_token` is missing), report it plainly; "it ran" is not "it shipped". See [Releasing](release.en.md).
 
 ## Documentation structure
 

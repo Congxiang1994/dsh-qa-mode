@@ -77,7 +77,7 @@ DSH 0.3.0-rc.4 的模式下拉内置五个：标准、聊天、PTC、极简、�
 
 ## 要求
 
-- DSH `>=0.3.0-rc.4 <0.4.0-0`（写在 `engines.dsh`；0.3.0-rc.4 已复验，0.4 线未验证。白名单依赖 0.3.0-rc.3 才出现的 `tool-registry-native.allow`，因此不再声明 0.2 线和 0.3.0-rc.2 及更早版本）
+- DSH `>=0.3.0-rc.4`（写在 `engines.dsh`；只设技术下限、不设上限，DSH 升到 0.4 / 1.x 也不会因版本要求被禁用，从而避免 profile 里 `selectedDefault: qa` 在新会话报找不到问答模式。白名单依赖 0.3.0-rc.3 才出现的 `tool-registry-native.allow`，因此不再声明 0.2 线和 0.3.0-rc.2 及更早版本；代价是未来若 DSH 出现破坏性改动，插件会先尝试加载而不是被干净拒绝）
 - 宿主组合需挂载：`dsh-tool-registry-native`、`dsh-tool-web`、`dsh-tool-fs`、`dsh-persona`、`dsh-time-context`、`dsh-compaction-basic`、`dsh-command-compact`、`dsh-compaction-tool-result-pruner`
 - 官方 Web / Desktop profile 默认全部满足
 

@@ -41,7 +41,7 @@ dsh-qa-mode/
 
 ## Key files
 
-**`package.json`**: `dsh.bundle.patch` points at `cordis.patch.yml` — what makes it an installable bundle. `engines.dsh` bounds the DSH version range; `files` decides what ships to npm (both main READMEs and `docs/` are included).
+**`package.json`**: `dsh.bundle.patch` points at `cordis.patch.yml` — what makes it an installable bundle. `engines.dsh` declares a minimum DSH version with no upper bound so upgrades do not disable the bundle; `files` decides what ships to npm (both main READMEs and `docs/` are included).
 
 **`cordis.patch.yml`**: inserts `@deepseek-ai/dsh-agent-preset` into the Loader. Every tool constraint, the prompt, the search/fetch bounds and which location plugin to mount live in that one declaration.
 
