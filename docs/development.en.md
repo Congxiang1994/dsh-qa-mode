@@ -29,7 +29,9 @@ All five exit non-zero on failure.
 
 **`npm test` (`scripts/test-location-context.mjs`)** covers the one runtime module, `location-context.js`: provider response parsing, fallback order, keeping untrusted text inside the reminder frame, one injection per session, a manual location making no network call, and no injection and no retry during the cooldown when every provider fails. `fetch` is stubbed; the tests are offline and need no DSH runtime.
 
-The budgets are not guesses: they sit about 10% above what `npm run measure` reports. Change the composition, re-measure, and move both together. The self-test asserts the budget is never below the measured value — a ceiling raised past the real request stops guarding anything. From DSH 0.3.0-rc.4 a system message is stored as one content block per prompt section, so `measure.mjs` and `verify-session.mjs` join every text block instead of measuring only the first one.
+The budgets are not guesses: they sit about 10% above what `npm run measure` reports. Change the composition, re-measure, and move both together. The self-test asserts the budget is never below the measured value — a ceiling raised past the real request stops guarding anything. From DSH 0.3.0-rc.4 (unchanged on 0.4.0-rc.1) a system message is stored as one content block per prompt section, so `measure.mjs` and `verify-session.mjs` join every text block instead of measuring only the first one.
+
+The current measured baseline (2026-12-28, DSH 0.4.0-rc.1 + `dsh-free-search` 1.4.10): Q&A has 15 tools / 10269 schema bytes / 672 system-prompt chars, with a 299-char clock and 101-char location reminder; Standard has 46 tools / 42.74 KB / 9029 chars.
 
 ## Where the numbers come from
 

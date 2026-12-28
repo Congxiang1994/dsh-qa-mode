@@ -17,8 +17,10 @@ const failures = []
 
 /**
  * Tools the QA preset's native registry admits: its own four, then the eleven
- * dsh-free-search 1.2.1 tools. Pinned here so the patch, the verifier and the
- * docs cannot drift apart silently.
+ * retrieval tools of dsh-free-search 1.4.10 (the same names it has shipped
+ * since 1.2.1). Its newer file_search, parallel_fetch and toolbox extra_search
+ * are deliberately not admitted. Pinned here so the patch, the verifier and
+ * the docs cannot drift apart silently.
  */
 const ALLOWED_TOOLS = [
   'read', 'read_image', 'web_search', 'web_fetch',
@@ -132,10 +134,10 @@ if (typeof patchPath === 'string') {
     // Roster position is a product decision, not an implementation detail: the
     // registry sorts by order ascending and the client renders that order as-is,
     // so this number alone decides where the mode appears in the picker. Pin it
-    // between Standard (1) and PTC (2); a plain 5 puts it at the bottom, which is
-    // where it used to sit.
+    // between Standard (1) and Chat (2); a plain 5 puts it at the bottom, which
+    // is where it used to sit. DSH 0.4.0-rc.1 moved PTC to order 3.
     check(config?.order > 1 && config?.order < 2,
-      `preset order must sit between Standard (1) and PTC (2) (got ${JSON.stringify(config?.order)})`)
+      `preset order must sit between Standard (1) and Chat (2) (got ${JSON.stringify(config?.order)})`)
 
     const plugins = config?.plugins
     check(Array.isArray(plugins) && plugins.length > 0, 'preset must declare a non-empty plugins list')
@@ -381,28 +383,40 @@ if (semver.validRange(nodeRange) !== null) {
     `engines.node must floor at >=22.15 (got ${nodeRange}): the verifier needs zlib.zstdDecompressSync`)
 }
 
-/* The corpus this preset was verified against: 0.3.0-rc.4. The mounted
-   tool-registry-native row relies on config.allow, added in 0.3.0-rc.3, so
-   older runtimes (and the 0.2 line) are no longer claimed. There is deliberately
-   no upper bound: DSH disables a bundle whose engines.dsh rejects the running
-   version, removing the `qa` preset while profiles keep `selectedDefault: qa`
-   and making every new session fail with agent-preset/not-found. Keep only the
-   technical floor so routine DSH upgrades do not silently disable the mode. */
+/* The corpus this preset was verified against: 0.4.0-rc.1 (and earlier
+   0.3.0-rc.4). The mounted tool-registry-native row relies on config.allow,
+   added in 0.3.0-rc.3, so older runtimes (and the 0.2 line) are no longer
+   claimed. There is deliberately no upper bound: DSH disables a bundle whose
+   engines.dsh rejects the running version, removing the `qa` preset while
+   profiles keep `selectedDefault: qa` and making every new session fail with
+   agent-preset/not-found. Keep only the technical floor so routine DSH
+   upgrades do not silently disable the mode. */
 if (semver.validRange(dshRange) !== null) {
   const floor = semver.minVersion(dshRange)
   check(floor !== null && semver.gte(floor, '0.3.0-rc.4'),
     `engines.dsh must floor at >=0.3.0-rc.4 (got ${dshRange})`)
-  check(semver.satisfies('0.3.0-rc.4', dshRange),
-    `engines.dsh must accept the verified runtime 0.3.0-rc.4 (got ${dshRange})`)
+  for (const known of ['0.3.0-rc.4', '0.4.0-rc.1']) {
+    check(semver.satisfies(known, dshRange, { includePrerelease: true }),
+      `engines.dsh must accept the verified runtime ${known} (got ${dshRange})`)
+  }
   check(!semver.satisfies('0.3.0-rc.2', dshRange) && !semver.satisfies('0.2.2-rc.5', dshRange),
     `engines.dsh must not claim runtimes without tool-registry-native.allow (got ${dshRange})`)
   /* DSH evaluates ranges with includePrerelease: true, so future prereleases
      must pass as well; an upper ceiling is what breaks on every upgrade. */
-  for (const future of ['0.3.0-rc.5', '0.4.0-alpha.1', '0.4.0', '1.0.0']) {
+  for (const future of ['0.4.0-rc.2', '0.4.0', '0.4.1', '0.5.0-rc.1', '1.0.0']) {
     check(semver.satisfies(future, dshRange, { includePrerelease: true }),
       `engines.dsh must accept future DSH ${future} without an upper bound (got ${dshRange})`)
   }
 }
+
+/* Read-only access is the promise. tool-fs exposes apply_patch through
+   applyPatch, which defaults to edit; pin the explicit false so mutation cannot
+   silently reopen if edit is changed later. */
+const toolFs = rowOf('tool-fs')?.config ?? {}
+check(toolFs.read === true && toolFs.readImage === true,
+  'tool-fs must keep read and readImage enabled in the shipped preset')
+check(toolFs.write === false && toolFs.edit === false && toolFs.applyPatch === false,
+  'tool-fs must keep write, edit and applyPatch disabled in the shipped preset')
 
 /* The behavioural verifier is part of the release: it is what proves the
    declaration produced the composition. A missing script would let `npm run

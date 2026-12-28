@@ -14,14 +14,14 @@ body:
     attributes:
       label: DSH version
       description: Shown in the app's About panel, or the `version` in the DSH `package.json`.
-      placeholder: 0.3.0-rc.4
+      placeholder: 0.4.0-rc.1
     validations:
       required: true
   - type: input
     id: plugin-version
     attributes:
       label: dsh-qa-mode version
-      placeholder: 2.0.0
+      placeholder: 2.3.0
     validations:
       required: true
   - type: dropdown

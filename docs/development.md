@@ -31,6 +31,8 @@ npm run stats     # 使用量追踪：抓一次下载数并判断数字是真人
 
 预算不是拍脑袋定的：它们比 `npm run measure` 的实测值高约 10%，改了组合就要重新测量并同步挪动。self-test 会断言预算不低于实测值，否则预算涨过头就失去意义了。
 
+当前实测基线（2026-12-28，DSH 0.4.0-rc.1 + `dsh-free-search` 1.4.10）：问答模式 15 工具 / 10269 schema 字节 / 672 字符系统提示词，时钟 299 / 位置 101 字符；标准模式 46 工具 / 42.74 KB / 9029 字符。
+
 ## 数字怎么来的
 
 README 和 `docs/` 里出现的工具数、schema 字节、提示词字符，全部来自：
@@ -95,7 +97,7 @@ node scripts/check-indexes.mjs --self-test   # 索引判定逻辑，不联网
 
 `npm test` 覆盖 `location-context.js` 的解析、兜底顺序、提示注入框架清理、每会话只注入一次、手动位置不联网、全部源失败不注入也不重试（冷却期内）。它不联网：`fetch` 用桩替代；单独验证真实定位可以跑 `node -e "import('./location-context.js').then(m => m.resolveLocation().then(console.log))"`。
 
-`release.sh` 每次发版都会跑 verifier 的 self-test。DSH 0.3.0-rc.4 起系统消息按提示词段落存成多个 content block，`measure.mjs` 与 `verify-session.mjs` 会把所有文本块拼起来再量，而不是只读第一块。
+`release.sh` 每次发版都会跑 verifier 的 self-test。DSH 0.3.0-rc.4 起（0.4.0-rc.1 相同）系统消息按提示词段落存成多个 content block，`measure.mjs` 与 `verify-session.mjs` 会把所有文本块拼起来再量，而不是只读第一块。
 
 ## 硬约束
 

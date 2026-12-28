@@ -27,11 +27,12 @@
         id: qa
         name: 问答模式
         description: 联网检索问答：一次并发检索多个来源，结论先行、少工具少轮次。
-        # Roster position. The shipped presets take order 1 (Standard), 2 (PTC),
-        # 3 (Minimal) and 4 (Creator), and the registry sorts by order ascending
-        # with the id as tie-break — the client renders that order unchanged. A
-        # fractional value puts Q&A between Standard and PTC without renumbering
-        # any shipped preset, which this bundle cannot do anyway.
+        # Roster position. DSH 0.4.0-rc.1 ships five presets with order 1
+        # (Standard), 2 (Chat), 3 (PTC), 4 (Minimal) and 5 (Creator/cordis), and
+        # the registry sorts by order ascending with the id as tie-break — the
+        # client renders that order unchanged. A fractional value puts Q&A
+        # between Standard and Chat without renumbering any shipped preset,
+        # which this bundle cannot do anyway.
         order: 1.5
         plugins:
           # `complete: true` makes this prefix the whole system prompt. Without
@@ -91,12 +92,15 @@
           # working_directory) leaked into every QA request — 2,967 schema
           # bytes — and any other plugin's tools came along too.
           #
-          # The first four are this preset's own. The other eleven are
-          # dsh-free-search 1.2.1's tool set: listing the names keeps that
-          # optional plugin's retrieval power available in QA mode. A name
-          # whose plugin is not installed is simply not offered, so the list
-          # does not make dsh-free-search a dependency; tools from other
-          # plugins stay hidden until added here.
+          # The first four are this preset's own. The other eleven are the
+          # retrieval tools of dsh-free-search 1.4.10 (the same names it has
+          # shipped since 1.2.1): listing the names keeps that optional plugin's
+          # retrieval power available in QA mode. Its newer file_search,
+          # parallel_fetch and toolbox extra_search are deliberately not
+          # admitted — local repository search and the ask-user approval flow
+          # are outside this mode. A name whose plugin is not installed is
+          # simply not offered, so the list does not make dsh-free-search a
+          # dependency; tools from other plugins stay hidden until added here.
           - id: tool-registry-native
             name: '@deepseek-ai/dsh-tool-registry-native'
             config:
@@ -119,6 +123,8 @@
 
           # Read-only filesystem access: enough to answer questions about a file
           # the user references with @, with no way to mutate the workspace.
+          # applyPatch follows edit by default; set it to false explicitly so
+          # apply_patch can never open if edit is changed later.
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
             config:
@@ -126,6 +132,7 @@
               readImage: true
               write: false
               edit: false
+              applyPatch: false
 
           # The fetch and search bounds are tuned for answering rather than for
           # compiling evidence:

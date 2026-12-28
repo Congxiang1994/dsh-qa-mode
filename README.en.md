@@ -49,15 +49,16 @@ Host-registered tools and unlisted tools from other plugins are kept out by the
 native registry's allow-list; turning off unused search tools drops it to 4
 tools / 1.36 KB.
 
-The figures come from `npm run measure` reading a real session. They change with
-the profile, which is exactly why they are measured rather than remembered.
+The figures come from `npm run measure` reading a real session, currently
+DSH 0.4.0-rc.1 with `dsh-free-search` 1.4.10. They change with the profile,
+which is exactly why they are measured rather than remembered.
 
 ## Why it is faster
 
 Not a smaller model — a shorter request, plus three concrete things:
 
-- **Fewer tools** — fifteen: eleven are tools registered by `dsh-free-search`
-  1.2.1 and only four are declared by this bundle itself. The `allow` list on
+- **Fewer tools** — fifteen: eleven are retrieval tools registered by
+  `dsh-free-search` 1.4.10 and only four are declared by this bundle itself. The `allow` list on
   `tool-registry-native` keeps out unlisted host and third-party tools such as
   `create_worktree`, `load_workspace_dependencies`, `sidebar_open` and
   `working_directory`.
@@ -78,7 +79,7 @@ Not a smaller model — a shorter request, plus three concrete things:
   lookup fails. To pin an exact place, set `config.location` on the
   `location-context` row and automatic lookup stops making network calls.
 
-Both are runtime contexts: the system prompt stays at 673 chars and the tool
+Both are runtime contexts: the system prompt stays at 672 chars and the tool
 schemas are unchanged.
 
 ## Install
@@ -110,8 +111,8 @@ Pinning a provider id would dangle the moment the plugin owning it is disabled,
 and every search would fail with `configured web provider is not registered`.
 That is why this is deliberately left open.
 
-The `tool-registry-native.allow` list already names the eleven tools of
-`dsh-free-search` 1.2.1; without that plugin those names are simply empty slots
+The `tool-registry-native.allow` list already names the eleven retrieval tools
+of `dsh-free-search` 1.4.10; without that plugin those names are simply empty slots
 and do not affect loading.
 
 ## Limits
@@ -119,7 +120,7 @@ and do not affect loading.
 - **It cannot change files.** No writes, edits, terminal, subagents or workflows.
   Switch back to Standard mode for that.
 - **Tools are allow-listed.** The preset admits only its own four tools and the
-  eleven retrieval tools of `dsh-free-search` 1.2.1; host tools and unlisted
+  eleven retrieval tools of `dsh-free-search` 1.4.10; host tools and unlisted
   tools from other plugins do not appear in Q&A mode. Add a tool to
   `tool-registry-native.allow` or switch back to Standard to use it.
 - **It does not read AGENTS.md.** Omitted on purpose, saving a few thousand

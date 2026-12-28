@@ -53,11 +53,11 @@ const ALLOWED_TOOLS = new Set([
  * another agent — exactly what "asks a question, gets an answer, touches
  * nothing" rules out.
  *
- * `create_worktree`, `load_workspace_dependencies` and `sidebar_open` are
- * deliberately NOT here: the host register them globally and a preset cannot
- * exclude them without runtime code, so asserting their absence would fail
- * every honest install. They cost schema bytes; they cannot do the damage this
- * list guards against, because each needs a follow-up tool this preset lacks.
+ * `create_worktree`, `load_workspace_dependencies` and `sidebar_open` are not
+ * listed here because they can never pass the allow-list check below: the
+ * preset-scoped native registry hides every unlisted tool. Leaving them out
+ * lets a stale pre-allow-list log report the precise "outside the allow list"
+ * failure instead of a vague forbidden-tool one.
  */
 const FORBIDDEN_TOOLS = [
   'bash', 'pwsh', 'write', 'edit', 'apply_patch', 'glob', 'grep',
@@ -80,8 +80,8 @@ const REQUIRED_PROMPT_PHRASES = [
 /**
  * Request budgets. These are regression guards, not targets.
  *
- * Measured on DSH 0.3.0-rc.4 with dsh-free-search 1.2.1 mounted
- * (`npm run measure`): 15 tools / 10269 schema bytes / 673 prompt characters.
+ * Measured on DSH 0.4.0-rc.1 with dsh-free-search 1.4.10 mounted
+ * (`npm run measure`): 15 tools / 10269 schema bytes / 672 prompt characters.
  * The allow-list removes the four host tools (2967 bytes) the old composition
  * leaked. The ceilings sit just above the measurement so host drift has room
  * but a regression cannot hide. Keep each ceiling within ~10% of the measured
@@ -96,12 +96,12 @@ const BUDGETS = {
 }
 
 /**
- * Last measured against DSH 0.3.0-rc.4 + dsh-free-search 1.2.1 (`npm run
+ * Last measured against DSH 0.4.0-rc.1 + dsh-free-search 1.4.10 (`npm run
  * measure`): the time reminder is 299 framed chars, the location reminder 101.
  * The self-test asserts the budgets never drop below these values.
  */
 const MEASURED = {
-  systemPromptChars: 673,
+  systemPromptChars: 672,
   toolSchemaBytes: 10269,
   toolCount: 15,
   timeContextChars: 299,
@@ -269,10 +269,10 @@ function presetAt(createdWith, selections, seq) {
 }
 
 /**
- * Join every text block of a system message. DSH 0.3.0-rc.4 stores one block
- * per prompt section (a standard system prompt is 22 blocks); reading only
- * `content[0].text` measures the first section instead of the whole prompt.
- * A complete persona such as this preset's is still a single block.
+ * Join every text block of a system message. Since DSH 0.3.0-rc.4 (still true
+ * on 0.4.0-rc.1) a prompt is stored as one block per prompt section; reading
+ * only `content[0].text` measures the first section instead of the whole
+ * prompt. A complete persona such as this preset's is still a single block.
  */
 function systemPromptOf(message) {
   const content = message?.content

@@ -8,12 +8,12 @@ Every Q&A request carries the full tool schemas and system prompt, so each kilob
 
 | Measure | What it does | Effect |
 |---|---|---|
-| Complete persona | `persona.complete: true` stops inheriting the coding agent's deliverable guidance and file-reference rules | system prompt **25469 → 673** chars (measured) |
+| Complete persona | `persona.complete: true` stops inheriting the coding agent's deliverable guidance and file-reference rules | system prompt **9029 → 672** chars (measured on DSH 0.4.0-rc.1) |
 | Concurrent search | the persona tells the model to put independent searches in one reply; `searchMaxQueries: 10` lets one call cover several sub-facts | total wait tracks the slowest leg, not their sum |
 | Tighter search | 8 sources per search, 400 chars of summary each | one search's output bounded near 3 K chars (the default is 10 x 800) |
 | Tighter fetch | `fetchMaxOutputChars: 60000`, `fetchTimeoutMs: 45000` | one page capped at ~15 K tokens instead of ~50 K |
 | Result pruning | mounts `tool-result-pruner` (8 KB threshold, head and tail kept) | an oversized page body no longer sits verbatim and gets resent every step |
-| Native allow-list | the preset mounts its own `tool-registry-native` whose `allow` names only the bundle's 4 tools and `dsh-free-search` 1.2.1's 11 | the four host-registered tools (2.90 KB) and any other unlisted tool never reach the request |
+| Native allow-list | the preset mounts its own `tool-registry-native` whose `allow` names only the bundle's 4 tools and `dsh-free-search` 1.4.10's 11 retrieval tools | the four host-registered tools (2.90 KB) and any other unlisted tool never reach the request |
 
 ## The concurrency boundary
 
@@ -38,7 +38,7 @@ There are two: the first request adds 400 characters (~100 tokens), and after th
 | `@deepseek-ai/dsh-time-context` | The first request, then only 10 minutes after the last injection | 299 chars |
 | `dsh-qa-mode/location-context` | Once per session, at the first admitted step after a lookup succeeds | 101 chars; a manual location stays within 150 |
 
-The location is not written into the system prompt and adds no persona rule: it enters the session log as a `user` message with a `location-context` source, runtime context like the clock. The system prompt therefore stays at 673 characters and the tool schemas are unchanged. `verify-session` asserts that an updated Q&A session carries both kinds of reminder and that no single one exceeds 340 / 150 characters.
+The location is not written into the system prompt and adds no persona rule: it enters the session log as a `user` message with a `location-context` source, runtime context like the clock. The system prompt therefore stays at 672 characters and the tool schemas are unchanged. `verify-session` asserts that an updated Q&A session carries both kinds of reminder and that no single one exceeds 340 / 150 characters.
 
 ## Measured toolsets
 
@@ -46,18 +46,18 @@ Produced by `npm run measure` from a real local session, not estimated. See [Dev
 
 | Scenario | Tools | Tool schemas | System prompt |
 |---|---|---|---|
-| Standard mode | 49 | 47.54 KB | 25469 chars |
-| Q&A with `dsh-free-search` 1.2.1 installed (default) | 15 | 10.03 KB | 673 chars |
-| Q&A with all 11 free-search tools turned off | 4 | 1.36 KB | 673 chars |
-| Q&A keeping only `advanced_search`/`research`/`weather` | 7 | 3.35 KB | 673 chars |
+| Standard mode | 46 | 42.74 KB | 9029 chars |
+| Q&A with `dsh-free-search` 1.4.10 installed (default) | 15 | 10.03 KB | 672 chars |
+| Q&A with all 11 free-search tools turned off | 4 | 1.36 KB | 672 chars |
+| Q&A keeping only `advanced_search`/`research`/`weather` | 7 | 3.35 KB | 672 chars |
 
-Of the 15, this plugin declares only 4 (`read`, `read_image`, `web_search`, `web_fetch` — 1.36 KB together); 11 come from `dsh-free-search` 1.2.1 (8.67 KB). The four host tools that used to leak in (`create_worktree`, `load_workspace_dependencies`, `sidebar_open`, `working_directory` — 2.90 KB) are filtered out by `tool-registry-native.allow` and never reach the request.
+Of the 15, this plugin declares only 4 (`read`, `read_image`, `web_search`, `web_fetch` — 1.36 KB together); 11 come from `dsh-free-search` 1.4.10 (8.67 KB). The four host tools that used to leak in (`create_worktree`, `load_workspace_dependencies`, `sidebar_open`, `working_directory` — 2.90 KB) are filtered out by `tool-registry-native.allow` and never reach the request. `dsh-free-search` 1.4.10 also ships `file_search` (registered by default, 1.11 KB), `parallel_fetch` (off by default, requires user approval) and the toolbox's `extra_search`; they are deliberately not admitted because local repository search and the ask-user approval path are outside Q&A mode's boundaries, so their schemas never enter the request either.
 
 **The 4-tool row is the floor.** The allow-list is a native registry the preset mounts itself, so unlisted host tools no longer appear; switching off all 11 Free Search tools leaves only the plugin's own four (1.36 KB). Without `dsh-free-search` installed those four are also the default. Older DSH could not exclude those host tools declaratively; the `allow` list in 0.3.0-rc.3+ fixes that.
 
 ## Going further: turn off search tools you never use
 
-With `dsh-free-search` 1.2.1 installed, it registers eleven retrieval tools into the host plane; all of them are on this plugin's `allow` list and therefore keep working in Q&A mode. Turn the unused ones off in **Settings → Plugins → Free Search → tool toggles**; their schemas then leave the context entirely:
+With `dsh-free-search` 1.4.10 installed, it registers eleven retrieval tools into the host plane; all of them are on this plugin's `allow` list and therefore keep working in Q&A mode. Turn the unused ones off in **Settings → Plugins → Free Search → tool toggles**; their schemas then leave the context entirely:
 
 | Tool | Suggestion | Why |
 |---|---|---|
