@@ -1,14 +1,28 @@
 #!/usr/bin/env node
 /**
- * 每次发版主动向全部有提交入口的 DSH 插件市场索引源重新发布当前版本。
+ * 每次发版主动向「有公开提交入口且提交有效」的频道同步当前版本。
  *
- * 规矩：不依赖索引源「自动拉取 npm latest」，每个新版本都主动提交/催更一遍；
- * 提交即返回（并行、短超时），不等待任何源重建。完整源清单见 docs/index-sources.md。
+ * 规矩：只走各索引源官方认可的提交方式；不要手拼别人的私有 API payload，
+ * 也不要往已被替代或无人处理的旧 thread 里刷评论。提交即返回（并行、短超时），
+ * 不等待任何源重建。完整的源清单、根因与正确做法见 docs/index-sources.md。
  *
  *   node scripts/submit-indexes.mjs            # 用 package.json 的 version
  *   node scripts/submit-indexes.mjs --dry-run  # 只打印将要提交的内容
  *
- * 用法：release.sh 在 npm publish 后调用本脚本；失败只汇报，不阻塞发版。
+ * 当前真实频道（2026-12-28 核对）：
+ *   - npmmirror sync：PUT 请求镜像同步
+ *   - polang233/dsh-plugin-index#804：维护约定，在已收录的原 Issue 回复新版本，人工复核
+ *
+ * 不再放进本脚本的频道（原因见 docs/index-sources.md）：
+ *   - dsh.so：不要直接 POST https://www.dsh.so/api/submit。官方提交是
+ *     https://www.dsh.so/submit/ 页面（先跑格式校验 + 安全扫描，再由服务端复检），
+ *     或 ihuajiu/dsh-plugin-submissions 仓库的投稿 Issue 模板；dsh.so 自动流水线
+ *     每 2 小时扫描 GitHub topic `dsh-plugin`。
+ *   - xivie-a/dsh-market：人工审核；已按仓库 PR 模板提交 PR #3，合并后每 6 小时自动重建。
+ *   - hikariming/dshfind：按 `dsh-plugin` topic 每日自动同步；旧 PR #96 已关闭。
+ *   - awesome-dsh-plugin：上游自动重建；仅当条目字段（描述/分类/兼容范围/作者）需要变化时
+ *     才向 data/plugins/Congxiang1994__dsh-qa-mode.yml 提 PR，不在每个版本下催更。
+ *
  * GitHub 评论通过本机 git credential helper（https://github.com）鉴权，
  * 不额外读写任何 token 文件。
  */
@@ -21,7 +35,6 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const version = pkg.version
 const PKG = pkg.name
-const REPO = pkg.repository?.url?.replace(/^git\+/, '').replace(/\.git$/, '') ?? 'https://github.com/Congxiang1994/dsh-qa-mode'
 const DRY = process.argv.includes('--dry-run')
 const TIMEOUT = 15_000
 
@@ -51,7 +64,7 @@ function githubAuth() {
     const user = out.match(/^username=(.*)$/m)?.[1]
     const pass = out.match(/^password=(.*)$/m)?.[1]
     if (user && pass) return `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`
-  } catch { /* no credentials — skip GitHub comments below */ }
+  } catch { /* no credentials — skip GitHub comment below */ }
   return null
 }
 
@@ -62,43 +75,8 @@ async function githubComment(repo, number, body, auth) {
   return `commented ${res.html_url ?? ''}`.trim()
 }
 
+/** 只有真正被对端官方渠道受理的动作才放在这里。 */
 const CHANNELS = [
-  {
-    name: 'dsh.so /api/submit',
-    async run() {
-      const repoRes = await fetch('https://api.github.com/repos/Congxiang1994/dsh-qa-mode', {
-        signal: AbortSignal.timeout(TIMEOUT),
-        headers: { Accept: 'application/vnd.github+json' },
-      })
-      const repo = repoRes.ok ? await repoRes.json() : {}
-      const now = new Date().toISOString()
-      const entry = {
-        id: 'dsh-qa-mode-congxiang1994',
-        name: '@Congxiang1994/dsh-qa-mode',
-        description: pkg.description,
-        author: { name: 'Congxiang1994', url: 'https://github.com/Congxiang1994' },
-        license: pkg.license,
-        category: 'tool',
-        status: 'community',
-        declaredCompatibility: pkg.engines?.dsh ?? '',
-        verifiedVersions: [version],
-        lastVerifiedAt: now,
-        stars: repo.stargazers_count ?? 0,
-        forks: repo.forks_count ?? 0,
-        lastCommitAt: repo.pushed_at ?? now,
-        indexedAt: now,
-        updatedAt: now,
-        source: 'manual-submission',
-        repository: REPO,
-        url: REPO,
-        homepage: pkg.homepage ?? REPO,
-      }
-      const data = await postJson('https://www.dsh.so/api/submit', {
-        entry, npmPackage: PKG, repository: REPO,
-      })
-      return `submitted id=${data.id ?? '?'}`
-    },
-  },
   {
     name: 'npmmirror sync',
     async run() {
@@ -110,40 +88,29 @@ const CHANNELS = [
     },
   },
   {
-    name: 'xivie-a/dsh-market#1',
-    run(auth) {
-      return githubComment('xivie-a/dsh-market', 1,
-        `发版同步：\`${PKG}@${version}\` 已发布（https://www.npmjs.com/package/${PKG}/v/${version}），\`engines.dsh\` 为 \`${pkg.engines?.dsh}\`。烦请按此版本复核收录，谢谢！`, auth)
-    },
-  },
-  {
     name: 'polang233/dsh-plugin-index#804',
     run(auth) {
       return githubComment('polang233/dsh-plugin-index', 804,
         `发版同步：\`${PKG}@${version}\` 已发布（https://www.npmjs.com/package/${PKG}/v/${version}）。按维护约定在原 Issue 回复新版本，烦请复核，谢谢！`, auth)
     },
   },
-  {
-    name: 'hikariming/dshfind#96',
-    run(auth) {
-      return githubComment('hikariming/dshfind', 96,
-        `发版同步：\`${PKG}@${version}\` 已发布（https://www.npmjs.com/package/${PKG}/v/${version}），\`dsh-plugin\` topic 保留，烦请复核，谢谢！`, auth)
-    },
-  },
-  {
-    name: 'awesome-dsh-plugin#18920',
-    run(auth) {
-      return githubComment('awesome-dsh-plugin/awesome-dsh-plugin', 18920,
-        `发版同步：\`${PKG}@${version}\` 已发布；上游 YAML \`data/plugins/Congxiang1994__dsh-qa-mode.yml\` 无需改字段，烦请按最新 npm 元数据刷新目录，谢谢！`, auth)
-    },
-  },
+]
+
+/** 没有「逐版本自动化提交」入口、或必须走官方页面的源，仅打印提醒，不发请求。 */
+const REMINDERS = [
+  'dsh.so: 只走官方 https://www.dsh.so/submit/ （格式校验 + 安全扫描 + 服务端复检）；自动流水线每 2 小时扫 topic dsh-plugin；不要直接 POST /api/submit',
+  'xivie-a/dsh-market: 人工审核；已按 PR 流程提交 #3，合并后每 6 小时自动重建',
+  'hikariming/dshfind: 保留 topic dsh-plugin，每日自动同步（旧 PR #96 已关闭）',
+  'awesome-dsh-plugin: 上游自动重建；仅字段变化时 PR 自己的 YAML',
 ]
 
 console.log(`submit-indexes: ${PKG}@${version}${DRY ? ' (dry-run)' : ''}`)
-if (DRY) {
-  for (const c of CHANNELS) console.log(`  - ${c.name}`)
-  process.exit(0)
-}
+console.log('  channels with a working per-release submit entry:')
+for (const c of CHANNELS) console.log(`  - ${c.name}`)
+console.log('  manual / automatic sources (not submitted by this script):')
+for (const r of REMINDERS) console.log(`  - ${r}`)
+if (DRY) process.exit(0)
+
 const auth = githubAuth()
 const results = await Promise.all(CHANNELS.map(async (c) => {
   try {
@@ -158,5 +125,6 @@ for (const r of results) {
   console.log(`  ${r.ok ? 'ok  ' : 'FAIL'} ${r.name.padEnd(34)} ${r.status}`)
 }
 console.log(`submit-indexes: ${results.length - failed}/${results.length} channels submitted`)
-/* Submission is fire-and-forget; a failed channel is reported, never blocks release. */
-process.exit(0)
+/* Submission is fire-and-forget; a failed channel is reported, never blocks release.
+   Exit non-zero only so a failure is visible to the caller/release log. */
+process.exit(failed ? 1 : 0)
