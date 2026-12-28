@@ -153,6 +153,11 @@ fi
 # depend on someone else's rebuild schedule. Submission is parallel and
 # fire-and-forget; rebuilds remain asynchronous and are checked on demand.
 npm_run run submit-indexes || echo "release: some index submissions failed (non-fatal)"
+# dsh.so's market only accepts the official Submit page flow (format checks +
+# security scan + server re-check). submit-dshso drives that page in headless
+# Chrome and never POSTs /api/submit directly. Non-blocking: on failure the
+# printed URL is the fallback.
+npm_run run submit-dshso || echo "release: dsh.so official submission failed (non-fatal; retry via https://www.dsh.so/submit/)"
 echo "release: indexes update asynchronously — recheck with:"
 echo "release:   npm run indexes"
 

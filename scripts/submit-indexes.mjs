@@ -16,7 +16,8 @@
  * 不再放进本脚本的频道（原因见 docs/index-sources.md）：
  *   - dsh.so：不要直接 POST https://www.dsh.so/api/submit。官方提交是
  *     https://www.dsh.so/submit/ 页面（先跑格式校验 + 安全扫描，再由服务端复检），
- *     或 ihuajiu/dsh-plugin-submissions 仓库的投稿 Issue 模板；dsh.so 自动流水线
+ *     由 scripts/submit-dshso.mjs（`npm run submit-dshso`）驱动该页面，也可用
+ *     ihuajiu/dsh-plugin-submissions 仓库的投稿 Issue 模板；dsh.so 自动流水线
  *     每 2 小时扫描 GitHub topic `dsh-plugin`。
  *   - xivie-a/dsh-market：人工审核；已按仓库 PR 模板提交 PR #3，合并后每 6 小时自动重建。
  *   - hikariming/dshfind：按 `dsh-plugin` topic 每日自动同步；旧 PR #96 已关闭。
@@ -98,7 +99,7 @@ const CHANNELS = [
 
 /** 没有「逐版本自动化提交」入口、或必须走官方页面的源，仅打印提醒，不发请求。 */
 const REMINDERS = [
-  'dsh.so: 只走官方 https://www.dsh.so/submit/ （格式校验 + 安全扫描 + 服务端复检）；自动流水线每 2 小时扫 topic dsh-plugin；不要直接 POST /api/submit',
+  'dsh.so: 由 npm run submit-dshso 驱动官方 https://www.dsh.so/submit/ （格式校验 + 安全扫描 + 服务端复检）；不要直接 POST /api/submit',
   'xivie-a/dsh-market: 人工审核；已按 PR 流程提交 #3，合并后每 6 小时自动重建',
   'hikariming/dshfind: 保留 topic dsh-plugin，每日自动同步（旧 PR #96 已关闭）',
   'awesome-dsh-plugin: 上游自动重建；仅字段变化时 PR 自己的 YAML',

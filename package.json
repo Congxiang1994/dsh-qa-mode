@@ -50,7 +50,8 @@
     "prepublishOnly": "node scripts/validate.mjs",
     "stats": "node scripts/stats.mjs",
     "indexes": "node scripts/check-indexes.mjs",
-    "submit-indexes": "node scripts/submit-indexes.mjs"
+    "submit-indexes": "node scripts/submit-indexes.mjs",
+    "submit-dshso": "node scripts/submit-dshso.mjs"
   },
   "engines": {
     "node": ">=22.15",

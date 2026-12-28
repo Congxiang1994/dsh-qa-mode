@@ -30,6 +30,8 @@ dsh-qa-mode/
 │   ├── measure.mjs           # 数字来源：读真实会话，打印工具数 / schema 字节 / 提示词字符
 │   ├── stats.mjs             # 使用量追踪：抓下载数并判断是真人还是镜像噪声
 │   ├── check-indexes.mjs     # 复核全部 17 个活跃插件索引源的收录与版本
+│   ├── submit-indexes.mjs    # 每版向有效人工频道提交（npmmirror、dshopen #804）
+│   ├── submit-dshso.mjs      # 驱动 dsh.so 官方 Submit 页面校验并提交（不直连 API）
 │   ├── release.sh            # 一条命令发版：校验 → bump → 再校验 → 提交打 tag 推送 → npm 发布 → 验活 → 同步镜像 → 索引复核
 │   └── publish.sh            # 只发 npm（不提交、不验活），日常手动用
 ├── CHANGELOG.md              # 版本变更记录，与 tag 同步维护

@@ -25,7 +25,7 @@
 
 | 源 | 地址 / 入口 | 场景 | 机制与现状 | 发版动作 |
 |---|---|---|---|---|
-| dsh.so 全量市场 | `https://cdn.dsh.so/market/index.json`；[Submit a Plugin](https://www.dsh.so/submit/)；公开投稿仓库 [ihuajiu/dsh-plugin-submissions](https://github.com/ihuajiu/dsh-plugin-submissions) | 安装验证 + 安全审计，最主流 | dsh.so 注册表里**有**我们的记录（旧 id `dsh-qa-mode-congxiang1994`，L4 安装通过，安全 low，数据截至 12-21 / 2.1.0），但 `market/index.json`（要求 install-verified + risk-low 的 format 1 子集）**没有**我们。**我们这边的错误**：12-25 起 `submit-indexes.mjs` 手拼 entry 直接 `POST https://www.dsh.so/api/submit`，绕过了官方 `Submit a Plugin` 页的校验器（官方当前生成的 id 是 `congxiang1994-dsh-qa-mode`，entry 的 `author.github`、`verifiedVersions` 对象数组、`scan/formatPass/headCommitSha` 等字段我们的旧 payload 都不符合）；接口虽回 `ok:true` 并给了投稿记录 id，但 `registry.updatedAt` 仍停在 12-21，market index 里也始终没有条目。无法确认旧记录是否曾被收录过，但可以确定直连 POST 不是官方有效路径 | **只能走官方渠道**：用 https://www.dsh.so/submit/ 粘贴 npm 包名 `dsh-qa-mode`（先跑格式校验 + 安全扫描，再点 Submit to dsh.so），或在 dsh-plugin-submissions 用插件投稿模板开 Issue。**禁止**脚本直接 POST `/api/submit`。2026-12-28 已用官方页面对 2.3.0 重新提交成功（格式 Pass、安全 0 发现、`✓ Submitted`），等待服务端复检/重建；topic `dsh-plugin` 保留，自动流水线每 2 小时扫一次 |
+| dsh.so 全量市场 | `https://cdn.dsh.so/market/index.json`；[Submit a Plugin](https://www.dsh.so/submit/)；公开投稿仓库 [ihuajiu/dsh-plugin-submissions](https://github.com/ihuajiu/dsh-plugin-submissions) | 安装验证 + 安全审计，最主流 | dsh.so 注册表里**有**我们的记录（旧 id `dsh-qa-mode-congxiang1994`，L4 安装通过，安全 low，数据截至 12-21 / 2.1.0），但 `market/index.json`（要求 install-verified + risk-low 的 format 1 子集）**没有**我们。**我们这边的错误**：12-25 起 `submit-indexes.mjs` 手拼 entry 直接 `POST https://www.dsh.so/api/submit`，绕过了官方 `Submit a Plugin` 页的校验器（官方当前生成的 id 是 `congxiang1994-dsh-qa-mode`，entry 的 `author.github`、`verifiedVersions` 对象数组、`scan/formatPass/headCommitSha` 等字段我们的旧 payload 都不符合）；接口虽回 `ok:true` 并给了投稿记录 id，但 `registry.updatedAt` 仍停在 12-21，market index 里也始终没有条目。无法确认旧记录是否曾被收录过，但可以确定直连 POST 不是官方有效路径 | **只能走官方渠道**：每次发版跑 `npm run submit-dshso`（无头 Chrome 驱动 https://www.dsh.so/submit/，让页面自身完成格式校验 + 安全扫描后点 `Submit to dsh.so`，entry id 由页面生成）；失败或需人工时按页面步骤手动提交，也可在 dsh-plugin-submissions 用插件投稿模板开 Issue。**禁止**直接 POST `/api/submit`。2026-12-28 已用官方页面对 2.3.0 重新提交成功（格式 Pass、安全 0 发现、`✓ Submitted`），等待服务端复检/重建；topic `dsh-plugin` 保留，自动流水线每 2 小时扫一次 |
 | dsh.so 精选榜单 | `https://cdn.dsh.so/market/top-rank.json` | 六榜各前 200 | 自动；我们只有 2 stars / 小体量下载，**未进榜是正常结果**，不是提交失败 | 复核即可，未进榜不代表失败 |
 | dsh.so 检索 feed | `https://cdn.dsh.so/plugins-index.json` | 全站检索数据（非 format 1） | **已收录**（id `dsh-qa-mode-congxiang1994`，verification L4，security audited/low），但 `install` 里的版本是 `dsh-qa-mode@2.1.0`——这是 dsh.so 自己最后做安装验证的版本，不是 npm latest；属于它验证流水线滞后，不是 npm 没同步 | 复核 `install` 里的版本号；不要手改其数据 |
 | dshopen（开放插件市场） | `https://dshopen.org/index.json`；[polang233/dsh-plugin-index#804](https://github.com/polang233/dsh-plugin-index/issues/804) | 中文社区市场，国内访问友好 | **人工逐版复核**，不是自动跟随 npm。维护者 12-25 已复核收录 2.2.4；2.3.0 的评论已由本脚本发到 #804，等待复核 | 每次发版在已收录的 #804 回复新版本号；这是目前验证有效的人工提交入口 |
@@ -55,16 +55,17 @@
 
 **核心规矩：只走各源官方认可、且实际有效的提交方式；有公开提交入口的源要主动提交，没有入口或按设计过滤的源不要假装提交、也不要刷评论。** 提交即返回，不阻塞等待各源重建（异步）。
 
-`npm run submit-indexes`（`scripts/submit-indexes.mjs`）只做下面两个真实有效的频道，其余只打印提醒：
+`npm run submit-indexes`（`scripts/submit-indexes.mjs`）只做下面两个真实有效的频道，其余只打印提醒；dsh.so 另由官方页面驱动脚本提交：
 
 | 频道 | 动作 |
 |---|---|
 | npmmirror | `PUT /-/package/dsh-qa-mode/syncs` 请求镜像同步 |
 | [polang233/dsh-plugin-index#804](https://github.com/polang233/dsh-plugin-index/issues/804) | 在原 Issue 回复新版本（维护约定：关闭的 Issue 也可回复，人工逐版复核） |
+| `npm run submit-dshso`（`scripts/submit-dshso.mjs`） | 无头 Chrome 打开官方 https://www.dsh.so/submit/ → 粘贴 `dsh-qa-mode` → 等页面校验器通过（schema valid + format Pass + security Pass）→ 点 `Submit to dsh.so`；**不直连 `/api/submit`**；`--check`/`--dry-run` 只校验不提交 |
 
 **不再由脚本提交的源（重要）**：
 
-- **dsh.so**：不直接 POST `/api/submit`。每次需要主动提交时，打开 https://www.dsh.so/submit/ 粘贴 `dsh-qa-mode`，等官方校验器跑完（格式校验 Pass + 安全扫描 0 发现），再点 `Submit to dsh.so`；或在 [ihuajiu/dsh-plugin-submissions](https://github.com/ihuajiu/dsh-plugin-submissions) 按插件投稿模板开 Issue。自动流水线每 2 小时扫描 topic `dsh-plugin`，新版本通常自动更新。
+- **dsh.so**：不直接 POST `/api/submit`。每次发版由 `npm run submit-dshso` 走官方 Submit 页面（release.sh 已接入为非阻塞步骤）；脚本失败或需要人工时，打开 https://www.dsh.so/submit/ 粘贴 `dsh-qa-mode`，等官方校验器跑完（格式校验 Pass + 安全扫描 0 发现），再点 `Submit to dsh.so`；也可在 [ihuajiu/dsh-plugin-submissions](https://github.com/ihuajiu/dsh-plugin-submissions) 按插件投稿模板开 Issue。自动流水线每 2 小时扫描 topic `dsh-plugin`。
 - **xivie-a/dsh-market**：人工审核；提 PR（`plugins.txt` + `overrides.json` + `docs/review-log.md`），已提 PR #3，等待审核；合并后自动重建。
 - **dshfind**：保留 topic `dsh-plugin`，每日自动同步；旧 PR #96 已关闭，不逐版评论。
 - **awesome-dsh-plugin**：上游自动重建；只有条目字段变化才提 PR 改自己的 YAML，不在合并的 PR 下逐版催更。
@@ -74,7 +75,7 @@
 发版步骤：
 
 1. `./scripts/release.sh <bump>`：校验、bump、commit/tag/push、`npm publish`、registry 短探针、npmmirror sync、`npm run submit-indexes`（真实频道，非阻塞）。
-2. dsh.so 需要主动刷新时，按上面的官方 Submit 页面走一遍（浏览器人工点 `Run checks` → `Submit to dsh.so`）；结果记回本文件。若条目描述或兼容范围变化，向 `awesome-dsh-plugin` 提 PR 更新 `data/plugins/Congxiang1994__dsh-qa-mode.yml`。
+2. dsh.so：`release.sh` 已自动调用 `npm run submit-dshso`（官方 Submit 页面：`Run checks` → `Submit to dsh.so`，失败非阻塞）；若失败则按页面人工重试，结果记回本文件。若条目描述或兼容范围变化，向 `awesome-dsh-plugin` 提 PR 更新 `data/plugins/Congxiang1994__dsh-qa-mode.yml`。
 3. 索引源重建窗口过后按需跑 `npm run indexes`（覆盖全部 17 个活跃源；optional 的记 `[optional]`，不参与失败判定），记录每个源的 `listed@<版本>` / `outdated@<版本>` / `absent` / `unreachable`，并按上面的根因表区分「重建滞后」「按设计过滤」「人工待审」。
 4. 按 [发布方式](release.md#发完版还要同步本机) 把本机 profile 更新到该精确版本。
 
