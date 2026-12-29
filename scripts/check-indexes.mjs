@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 复核所有活跃 DSH 插件索引源是否收录 dsh-qa-mode，版本是否跟上 npm latest。
+ * 复核清单在册的活跃 DSH 插件索引源是否收录 dsh-qa-mode，版本是否跟上 npm latest。
  * 完整源清单与提交入口见 docs/index-sources.md（英文 docs/index-sources.en.md）。
  *
  *   node scripts/check-indexes.mjs             # 查全部源，逐行打印状态
@@ -26,6 +26,7 @@ try {
   semver = undefined;
 }
 
+/* 只复核清单在册的源；已移出清单的源不再探测、不再提交。 */
 const SOURCES = [
   { id: 1, name: 'cdn.dsh.so/market', url: 'https://cdn.dsh.so/market/index.json', kind: 'auto' },
   { id: 2, name: 'cdn.dsh.so/market/top-rank', url: 'https://cdn.dsh.so/market/top-rank.json', kind: 'auto' },
@@ -38,12 +39,7 @@ const SOURCES = [
   { id: 9, name: 'dsh.works', url: 'https://dsh.works/awesome-dsh-plugins/market/index.json', kind: 'mirror' },
   { id: 10, name: 'pyre-z/dsh-plugin-catalog', url: 'https://cdn.jsdelivr.net/gh/pyre-z/dsh-plugin-catalog@main/index.json', kind: 'mirror', optional: true },
   { id: 11, name: 'dsh-plugin-catalog (npm)', url: 'https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json', kind: 'mirror' },
-  { id: 12, name: 'KUN-NNN mirror', url: 'https://kun-nnn.github.io/dsh-plugin-market-index/index.json', kind: 'mirror-0.2only', optional: true },
-  { id: 13, name: 'dpharness.com', url: 'https://dpharness.com/market/index.json', kind: 'mirror' },
-  { id: 14, name: 'Sher-ryKarl/dsh-market-index', url: 'https://gcore.jsdelivr.net/gh/Sher-ryKarl/dsh-market-index@main/market-index.json', kind: 'top120-auto', optional: true },
-  { id: 15, name: 'gougou1993', url: 'https://gougou1993.github.io/gougou1993-dsh-plugin-index-repo/index.json', kind: 'manual', optional: true },
-  { id: 16, name: 'tacyzo/dsh-plugins', url: 'https://raw.githubusercontent.com/tacyzo/dsh-plugins/main/index.json', kind: 'manual', optional: true },
-  { id: 17, name: '18620015382/dsh-plugin-index', url: 'https://cdn.jsdelivr.net/gh/18620015382/dsh-plugin-index@main/index.json', kind: 'manual', optional: true },
+  { id: 12, name: 'dpharness.com', url: 'https://dpharness.com/market/index.json', kind: 'mirror' },
 ];
 
 function pickVersion(entry) {

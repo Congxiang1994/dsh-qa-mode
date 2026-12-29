@@ -15,7 +15,7 @@ All five exit non-zero on failure.
 
 ## Four layers of validation
 
-**`npm run check` (`scripts/validate.mjs`)** proves the declaration is well-formed: manifest, patch structure, preset order/plugin list, that `tool-registry-native.allow` is exactly the agreed 15 tool names, locale, icon, `files` and `engines`, and a character-for-character check that the prompt quoted in the Chinese doc matches `cordis.patch.yml`. It cannot prove the declaration produced the promised composition — a preset assembles from whichever rows survived, so a wrong row still installs.
+**`npm run check` (`scripts/validate.mjs`)** proves the declaration is well-formed: manifest, patch structure, preset order/plugin list, that `tool-registry-native.allow` is exactly the agreed 16 tool names, locale, icon, `files` and `engines`, and a character-for-character check that the prompt quoted in the Chinese doc matches `cordis.patch.yml`. It cannot prove the declaration produced the promised composition — a preset assembles from whichever rows survived, so a wrong row still installs.
 
 **`npm run verify` (`scripts/verify-session.mjs`)** closes that gap. It reads the **last** `request/header` and system prompt of the newest Q&A session under `~/.dsh/sessions/` and asserts:
 
@@ -23,7 +23,7 @@ All five exit non-zero on failure.
 - read-only tools are present, no write/execute/delegate tool is, and the tool set never exceeds the `allow` list (a host leak such as `create_worktree` fails the run)
 - the persona's key rules actually reached the model
 - both runtime contexts reached the session log — `time-context` (current time) and `location-context` (machine location, one per session) — and no single reminder exceeds 340 / 150 characters
-- the request is inside budget (prompt <= 900 chars, schemas <= 11300 bytes, at most 16 tools)
+- the request is inside budget (prompt <= 900 chars, schemas <= 14300 bytes, at most 17 tools)
 
 `npm run verify -- --all` checks every historical Q&A session.
 
@@ -31,7 +31,7 @@ All five exit non-zero on failure.
 
 The budgets are not guesses: they sit about 10% above what `npm run measure` reports. Change the composition, re-measure, and move both together. The self-test asserts the budget is never below the measured value — a ceiling raised past the real request stops guarding anything. From DSH 0.3.0-rc.4 (unchanged on 0.4.0-rc.1) a system message is stored as one content block per prompt section, so `measure.mjs` and `verify-session.mjs` join every text block instead of measuring only the first one.
 
-The current measured baseline (2026-12-28, DSH 0.4.0-rc.1 + `dsh-free-search` 1.4.10): Q&A has 15 tools / 10269 schema bytes / 672 system-prompt chars, with a 299-char clock and 101-char location reminder; Standard has 46 tools / 42.74 KB / 9029 chars.
+The current measured baseline (2026-12-29, DSH 0.4.0-rc.1 + `dsh-free-search` 1.7.0): Q&A has 16 tools / 12995 schema bytes / 672 system-prompt chars, with a 299-char clock and 101-char location reminder; Standard has 60 tools / 54.00 KB / 11706 chars.
 
 ## Where the numbers come from
 
@@ -109,7 +109,7 @@ The self-tests cover: preset attribution (a session switched mid-way must resolv
 - Keep the `author` field in `package.json` — the plugin market shows it.
 - **Do not publish `scripts/` in `files`**: the development scripts import `yaml` and `semver` from devDependencies, so an installed copy would fail with `ERR_MODULE_NOT_FOUND`. Validate asserts this.
 - Pass `--cache` under `$TMPDIR` to npm calls; non-interactive scripts must not depend on `.bashrc`.
-- **Every code change must be pushed, published, submitted/followed through each index's official channel, and installed locally**: after finishing any code modification, commit and push to `origin`, bump to a version higher than the latest already on npm (published versions are permanent and cannot be reused), and run `./scripts/release.sh` for the full chain (commit + tag + push + `npm publish` + quick registry probe + `npm run submit-indexes` + `npm run submit-dshso`). **Use only each source's official, actually working path** — dsh.so via the official [Submit a Plugin](https://www.dsh.so/submit/) page driven by `npm run submit-dshso` (or manually through the page / submission template; never hand-roll an entry and POST `/api/submit`, and never a direct `/api/submit` POST), dshopen #804 by replying on the original issue, xivie-a via a PR, dshfind/awesome via topic/upstream auto-rebuild (see [Index Sources (project memory)](index-sources.en.md)); submissions are fire-and-forget and never block on rebuilds. Recheck all 17 active sources on demand with `npm run indexes`, and classify absences with the memory file's root-cause table (rebuild lag / filtered by design / manual review pending / wrong submission). Finally follow [Sync the local machine after release](release.en.md#a-release-leaves-this-machine-on-the-old-version) to replace this machine's `dsh-qa-mode` with that exact published version (not `link:` or an older version) and confirm `preset-qa` is `active`. These are standing authorizations — no need to ask again each time. If any step fails (for example `~/.dsh/.secrets/npm_token` is missing), report it plainly; "it ran" is not "it shipped". See [Releasing](release.en.md).
+- **Every code change must be pushed, published, submitted/followed through each index's official channel, and installed locally**: after finishing any code modification, commit and push to `origin`, bump to a version higher than the latest already on npm (published versions are permanent and cannot be reused), and run `./scripts/release.sh` for the full chain (commit + tag + push + `npm publish` + quick registry probe + `npm run submit-indexes` + `npm run submit-dshso`). **Use only each source's official, actually working path** — dsh.so via the official [Submit a Plugin](https://www.dsh.so/submit/) page driven by `npm run submit-dshso` (or manually through the page / submission template; never hand-roll an entry and POST `/api/submit`, and never a direct `/api/submit` POST), dshopen #804 by replying on the original issue, xivie-a via a PR, dshfind/awesome via topic/upstream auto-rebuild (see [Index Sources (project memory)](index-sources.en.md)); submissions are fire-and-forget and never block on rebuilds. Recheck all active sources on the list (currently 12) on demand with `npm run indexes`, and classify absences with the memory file's root-cause table (rebuild lag / expected absence from rankings / manual review pending / wrong submission). Finally follow [Sync the local machine after release](release.en.md#a-release-leaves-this-machine-on-the-old-version) to replace this machine's `dsh-qa-mode` with that exact published version (not `link:` or an older version) and confirm `preset-qa` is `active`. These are standing authorizations — no need to ask again each time. If any step fails (for example `~/.dsh/.secrets/npm_token` is missing), report it plainly; "it ran" is not "it shipped". See [Releasing](release.en.md).
 
 ## Documentation structure
 
@@ -120,7 +120,7 @@ The main README covers highlights only; the trade-offs are split by topic under 
 | [Architecture](architecture.en.md) | mode placement, mounted rows, search source, prompt, limitations |
 | [Technical design](technical.en.md) | request-size compression, concurrency boundary, tool trimming |
 | [Releasing](release.en.md) | release script, indexes, local sync |
-| [Index sources](index-sources.en.md) | all DSH market index sources, scenarios, submission entries and status (standing memory) |
+| [Index sources](index-sources.en.md) | currently listed DSH market index sources, scenarios, submission entries and status (standing memory) |
 | [Development](development.en.md) | this document |
 | [Repository layout](repository.en.md) | directory tree and file roles |
 

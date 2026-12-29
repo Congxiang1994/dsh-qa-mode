@@ -15,7 +15,7 @@ npm run stats     # 使用量追踪：抓一次下载数并判断数字是真人
 
 ## 四层校验，缺一不可
 
-**`npm run check`（`scripts/validate.mjs`）** 证明声明是合式的。它校验 manifest、patch 结构、preset 的 order/插件列表、`tool-registry-native.allow` 恰好是 15 个约定工具名、locale、icon、`files` 与 `engines`，并逐字核对中文文档引用的系统提示词与 `cordis.patch.yml` 一致。但它证明不了声明真的产出了承诺的组合——预设按「活下来的行」装配，行写错了也照样装得上。
+**`npm run check`（`scripts/validate.mjs`）** 证明声明是合式的。它校验 manifest、patch 结构、preset 的 order/插件列表、`tool-registry-native.allow` 恰好是 16 个约定工具名、locale、icon、`files` 与 `engines`，并逐字核对中文文档引用的系统提示词与 `cordis.patch.yml` 一致。但它证明不了声明真的产出了承诺的组合——预设按「活下来的行」装配，行写错了也照样装得上。
 
 **`npm test`（`scripts/test-location-context.mjs`）** 管唯一的运行时模块 `location-context.js`：解析各家响应、源的回退顺序、把不可信文本限制在提示框架内、每会话只注入一次、手动位置不联网、全部失败不注入也不在冷却期内重试。`fetch` 用桩替代，不联网、不需要 DSH 运行时。
 
@@ -25,13 +25,13 @@ npm run stats     # 使用量追踪：抓一次下载数并判断数字是真人
 - 只读工具在、任何写文件/执行/委派工具都不在，且工具集不超出 `allow` 白名单（宿主泄漏的 `create_worktree` 等直接算失败）
 - 人格里的关键规则真的到了模型手上
 - 两类运行时上下文都进了会话日志：`time-context`（当前时间）与 `location-context`（机器位置，每个会话一条），且单条分别不超过 340 / 150 字符
-- 请求体积仍在预算内（系统提示词 ≤ 900 字符、工具 schema ≤ 11300 字节、工具数 ≤ 16）
+- 请求体积仍在预算内（系统提示词 ≤ 900 字符、工具 schema ≤ 14300 字节、工具数 ≤ 17）
 
 `npm run verify -- --all` 检查全部历史问答会话。
 
 预算不是拍脑袋定的：它们比 `npm run measure` 的实测值高约 10%，改了组合就要重新测量并同步挪动。self-test 会断言预算不低于实测值，否则预算涨过头就失去意义了。
 
-当前实测基线（2026-12-28，DSH 0.4.0-rc.1 + `dsh-free-search` 1.4.10）：问答模式 15 工具 / 10269 schema 字节 / 672 字符系统提示词，时钟 299 / 位置 101 字符；标准模式 46 工具 / 42.74 KB / 9029 字符。
+当前实测基线（2026-12-29，DSH 0.4.0-rc.1 + `dsh-free-search` 1.7.0）：问答模式 16 工具 / 12995 schema 字节 / 672 字符系统提示词，时钟 299 / 位置 101 字符；标准模式 60 工具 / 54.00 KB / 11706 字符。
 
 ## 数字怎么来的
 
@@ -106,7 +106,7 @@ node scripts/check-indexes.mjs --self-test   # 索引判定逻辑，不联网
 - 保留 `package.json` 的 `author` 字段，插件市场靠它显示作者。
 - **`files` 里不放 `scripts/`**：开发脚本 import `yaml`、`semver` 这些 devDependencies，打进包里装完就跑不起来。validate 有断言禁止。
 - npm 调用带 `--cache` 到 `$TMPDIR`；非交互脚本不依赖 `.bashrc`。
-- **改完必须同步远端、发布、按各索引源官方渠道提交/跟随并更新本机**：每次完成代码修改后，把改动提交并推送到 `origin`，再 bump 一个比 npm 上已发布版本更高的版本号（已发布版本永久占位，不能复用），用 `./scripts/release.sh` 跑完整条链（commit + tag + push + `npm publish` + registry 短探针 + `npm run submit-indexes` + `npm run submit-dshso`）；**只走各源官方认可且实际有效的提交方式**——dsh.so 用无头 Chrome 驱动官方 [Submit a Plugin](https://www.dsh.so/submit/) 页面（`npm run submit-dshso`，失败时人工打开页面），或投稿模板（不要手拼 entry 直连 `/api/submit`），dshopen #804 逐版回复，xivie-a 走 PR，dshfind/awesome 靠 topic/上游自动重建（见[索引源清单（项目记忆）](index-sources.md)），提交即返回、不阻塞等待重建；按需跑 `npm run indexes` 复核全部 17 个活跃源，并按清单的根因表区分「重建滞后 / 按设计过滤 / 待人工审核 / 提交方式错误」；最后按[发完版还要同步本机](release.md#发完版还要同步本机)把本机 profile 的 `dsh-qa-mode` 从 `link:` / 旧版本换成刚发布的精确版本并核对 `preset-qa` 为 `active`。这四条是常驻授权，不必每次再问；任何一步失败（例如缺少 `~/.dsh/.secrets/npm_token`）要如实报告，不能把「跑过了」当成「发出去了」。流程见[发布方式](release.md)。
+- **改完必须同步远端、发布、按各索引源官方渠道提交/跟随并更新本机**：每次完成代码修改后，把改动提交并推送到 `origin`，再 bump 一个比 npm 上已发布版本更高的版本号（已发布版本永久占位，不能复用），用 `./scripts/release.sh` 跑完整条链（commit + tag + push + `npm publish` + registry 短探针 + `npm run submit-indexes` + `npm run submit-dshso`）；**只走各源官方认可且实际有效的提交方式**——dsh.so 用无头 Chrome 驱动官方 [Submit a Plugin](https://www.dsh.so/submit/) 页面（`npm run submit-dshso`，失败时人工打开页面），或投稿模板（不要手拼 entry 直连 `/api/submit`），dshopen #804 逐版回复，xivie-a 走 PR，dshfind/awesome 靠 topic/上游自动重建（见[索引源清单（项目记忆）](index-sources.md)），提交即返回、不阻塞等待重建；按需跑 `npm run indexes` 复核清单中全部在册活跃源（当前 12 个），并按清单的根因表区分「重建滞后 / 正常未进榜 / 待人工审核 / 提交方式错误」；最后按[发完版还要同步本机](release.md#发完版还要同步本机)把本机 profile 的 `dsh-qa-mode` 从 `link:` / 旧版本换成刚发布的精确版本并核对 `preset-qa` 为 `active`。这四条是常驻授权，不必每次再问；任何一步失败（例如缺少 `~/.dsh/.secrets/npm_token`）要如实报告，不能把「跑过了」当成「发出去了」。流程见[发布方式](release.md)。
 
 ## 文档结构
 
@@ -117,7 +117,7 @@ node scripts/check-indexes.mjs --self-test   # 索引判定逻辑，不联网
 | [架构设计](architecture.md) | 模式定位、挂载行、检索来源、提示词原文、边界 |
 | [技术实现](technical.md) | 请求体积压缩、并发边界、工具精简 |
 | [发布方式](release.md) | 发版脚本、索引源、本机同步 |
-| [索引源清单](index-sources.md) | 全部 DSH 插件市场索引源、场景、提交入口与登记状态（常驻记忆） |
+| [索引源清单](index-sources.md) | 在册的 DSH 插件市场索引源、场景、提交入口与登记状态（常驻记忆） |
 | [开发方式](development.md) | 本文 |
 | [代码仓架构](repository.md) | 目录树与各文件职责 |
 

@@ -44,9 +44,10 @@ npm 调用一律带 `--cache`（默认放 `$TMPDIR`），因为沙箱里 `~/.npm
 - dsh.so：注册表/检索 feed 已有记录（L4 安装通过、安全 low），但 `market/index.json` 缺条目。我们这边的错误是脚本手拼 entry 直连 `/api/submit`（绕过官方校验器、id/字段与官方当前 schema 不一致），记录停在 2.1.0。**正确方式只有官方 [Submit a Plugin](https://www.dsh.so/submit/) 页面或 [ihuajiu/dsh-plugin-submissions](https://github.com/ihuajiu/dsh-plugin-submissions) 投稿模板**；发版时由 `npm run submit-dshso` 驱动官方页面（不直连 API），手动兜底则打开页面操作。2026-12-28 已用官方页面重提 2.3.0。
 - dshopen（#804）：人工逐版复核，每次发版在已收录的原 Issue 回复新版本有效；dshfind：topic 每日自动同步（旧 PR #96 已关闭，无需再提）；dpharness 等镜像跟随上游。
 - xivie-a/dsh-market：人工审核，Issue #1 长期无人处理；正确方式是按仓库 PR 模板改 `plugins.txt` + `overrides.json` + `docs/review-log.md`，2026-12-28 已提 PR #3，等待审核。
-- KUN-NNN：镜像自身的 `DSH_VERSIONS` 只含 0.2.x，把 `engines.dsh >=0.3.0-rc.4` 的插件整条过滤；2026-12-28 已提 Issue #1，不是我们的提交问题。Sher-ryKarl 按流行度只取前 120，无提交入口。三个个人索引不对外收录。已停更源单列，不盲目投入。
 
-复核脚本（覆盖清单中全部 17 个活跃源，其中 pyre-z、Sher-ryKarl、KUN-NNN、三个个人索引为 optional；**在索引源重建窗口之后手动跑，不放进 `release.sh`**）：
+清单只保留在册索引源；已移出的源不再复核、不再提交，也不再跟随。已停更源单列，不盲目投入。
+
+复核脚本（覆盖清单中全部 12 个在册活跃源，其中 pyre-z 为 optional；**在索引源重建窗口之后手动跑，不放进 `release.sh`**）：
 
 ```sh
 npm run indexes                             # 逐行打印全部源状态（absent 是正常可出现状态）
@@ -54,7 +55,7 @@ node scripts/check-indexes.mjs --strict     # 任一源 absent / 滞后即非 0
 node scripts/check-indexes.mjs --self-test  # 注入式验证判定逻辑，不联网
 ```
 
-判定标准：每个源逐一报出 `listed@<版本>`、`outdated@<版本>` 或 `absent`；`absent` 时按[索引源清单](index-sources.md)的根因表区分「提交方式错误」「待人工审核」「按设计过滤」「索引器阈值/延迟」「个人索引不对外」，不要把镜像的过滤当成自己的提交失败。**发布是否成功只看 npm `dist-tags.latest`，索引滞后不算失败。**
+判定标准：每个在册源逐一报出 `listed@<版本>`、`outdated@<版本>` 或 `absent`；`absent` 时按[索引源清单](index-sources.md)的根因表区分「提交方式错误」「待人工审核」「重建滞后」「正常未进榜」，不要把对方的排行榜阈值或重建周期当成自己的提交失败。**发布是否成功只看 npm `dist-tags.latest`，索引滞后不算失败。**
 
 脚本退出码区分两种情况，`release.sh` 也据此区别对待：
 

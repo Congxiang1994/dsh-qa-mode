@@ -38,7 +38,10 @@ The complete memory of URLs, scenarios, submission entries and registration stat
 - dsh.so: the registry/search feed already has our record (L4 install passed, security low), but `market/index.json` lacks the entry. Our mistake: the script hand-built an entry and POSTed directly to `/api/submit`, bypassing the official checker and using a different id/schema; the registry record stayed at 2.1.0. **Official channels only: the [Submit a Plugin](https://www.dsh.so/submit/) page or the issue template in [ihuajiu/dsh-plugin-submissions](https://github.com/ihuajiu/dsh-plugin-submissions)**; each release runs `npm run submit-dshso` to drive the official page (never a direct API POST), with manual submission through the page as fallback. 2.3.0 was resubmitted through the official page on 2026-12-28.
 - dshopen (#804): manual per-version review; replying on the original issue works. dshfind: daily auto-sync from topic (old PR #96 is closed, no PR needed). dpharness and similar mirrors follow upstream.
 - xivie-a/dsh-market: manual review; issue #1 is unanswered. The repo's actual path is a PR touching `plugins.txt` + `overrides.json` + `docs/review-log.md`; PR #3 was opened on 2026-12-28 and is awaiting review.
-- KUN-NNN: the mirror's own `DSH_VERSIONS` contains only 0.2.x and drops plugins whose `engines.dsh` is `>=0.3.0-rc.4`; Issue #1 was opened on 2026-12-28 — not our submission problem. Sher-ryKarl keeps only the top 120 by popularity and has no submission entry. Three personal indexes are not open to submissions. Stale sources are listed separately.
+
+Only currently listed index sources are kept; removed sources are no longer rechecked, submitted to, or followed. Stale sources are listed separately.
+
+The check script covers the 12 active sources on the list (pyre-z is optional; **run it manually after index rebuild windows, not inside `release.sh`**):
 
 ```sh
 npm run indexes                             # print every source's state (absent is a normal state)
@@ -46,7 +49,7 @@ node scripts/check-indexes.mjs --strict     # non-zero on any absent / outdated 
 node scripts/check-indexes.mjs --self-test  # injected verification of the decision logic, offline
 ```
 
-Each source reports `listed@<version>`, `outdated@<version>` or `absent`. For `absent`, use the root-cause table in [Index Sources](index-sources.en.md) to classify it as "wrong submission method", "manual review pending", "filtered by design", "indexer threshold/lag" or "personal index not open to submissions" — do not mistake a mirror's filter for our failed submission. **Release success is judged only by npm `dist-tags.latest`; index lag is not a failure.**
+Each listed source reports `listed@<version>`, `outdated@<version>` or `absent`. For `absent`, use the root-cause table in [Index Sources](index-sources.en.md) to classify it as "wrong submission method", "manual review pending", "rebuild lag" or "expected absence from rankings" — do not mistake another site's ranking threshold or rebuild cycle for our failed submission. **Release success is judged only by npm `dist-tags.latest`; index lag is not a failure.**
 
 The script's exit code separates two outcomes that must not be conflated, and `release.sh` treats them differently:
 

@@ -78,7 +78,7 @@
 
   <line x1="504" y1="334" x2="856" y2="334" stroke="#1C2430" stroke-width="1"/>
 
-  <text x="504" y="362" class="m" font-size="13" fill="#8B9BFF">49 → 15 个工具</text>
-  <text x="504" y="386" class="m" font-size="13" fill="#8B9BFF">schema −79%</text>
-  <text x="504" y="410" class="m" font-size="13" fill="#8B9BFF">系统提示词 −97%</text>
+  <text x="504" y="362" class="m" font-size="13" fill="#8B9BFF">60 → 16 个工具</text>
+  <text x="504" y="386" class="m" font-size="13" fill="#8B9BFF">schema −77%</text>
+  <text x="504" y="410" class="m" font-size="13" fill="#8B9BFF">系统提示词 −94%</text>
 </svg>

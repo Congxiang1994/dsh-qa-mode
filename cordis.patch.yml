@@ -92,15 +92,16 @@
           # working_directory) leaked into every QA request — 2,967 schema
           # bytes — and any other plugin's tools came along too.
           #
-          # The first four are this preset's own. The other eleven are the
-          # retrieval tools of dsh-free-search 1.4.10 (the same names it has
-          # shipped since 1.2.1): listing the names keeps that optional plugin's
-          # retrieval power available in QA mode. Its newer file_search,
-          # parallel_fetch and toolbox extra_search are deliberately not
-          # admitted — local repository search and the ask-user approval flow
-          # are outside this mode. A name whose plugin is not installed is
-          # simply not offered, so the list does not make dsh-free-search a
-          # dependency; tools from other plugins stay hidden until added here.
+          # The first four are this preset's own. The other twelve are the
+          # retrieval tools of dsh-free-search 1.7.0, including image_search
+          # added in 1.5.0: listing the names keeps that optional plugin's
+          # retrieval power available in QA mode. Its file_search,
+          # parallel_fetch, toolbox extra_search and optional deep_research
+          # extension are deliberately not admitted — local repository search,
+          # the ask-user approval flow and unattended deep research are outside
+          # this mode. A name whose plugin is not installed is simply not
+          # offered, so the list does not make dsh-free-search a dependency;
+          # tools from other plugins stay hidden until added here.
           - id: tool-registry-native
             name: '@deepseek-ai/dsh-tool-registry-native'
             config:
@@ -113,6 +114,7 @@
                 - cache_search
                 - domain_search
                 - free_search_test
+                - image_search
                 - multi_search
                 - platform_search
                 - research

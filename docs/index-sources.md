@@ -4,7 +4,9 @@
 >
 > 前提：DSH 官方不内置默认索引源；「插件 → 发现 → 添加索引源」读的是 format 1 JSON。本仓库 GitHub 已带 `dsh-plugin` topic，多个自动抓取源依赖它。
 >
-> **2026-12-28 全量核查（npm latest = 2.3.0）**：逐一对照了 17 个活跃源的索引 JSON 和各源的构建脚本/模板。下面逐条写明「为什么没收录」——**只有 dsh.so 和 xivie-a 属于我们提交方式的问题，已经改正并在当日重新提交**；KUN-NNN、Sher-ryKarl 和三个个人索引不是提交问题。
+> **2026-12-28 全量核查（npm latest = 2.3.0）**：逐一对照了清单中活跃源的索引 JSON 和各源的构建脚本/模板。下面逐条写明「为什么没收录」——**只有 dsh.so 和 xivie-a 属于我们提交方式的问题，已经改正并在当日重新提交**。
+>
+> 本清单只保留当前在册的索引源（目前 12 个）。已移出清单的源不再复核、不再提交，也不再作为发版时的跟随对象。
 
 ## 一、一次提交、多处分发（核心上游）
 
@@ -17,7 +19,6 @@
 | dsh.works | `https://dsh.works/awesome-dsh-plugins/market/index.json` | 第三方聚合市场 | 同步上游；探测偶发超时，不代表未收录 |
 | pyre-z/dsh-plugin-catalog | `https://cdn.jsdelivr.net/gh/pyre-z/dsh-plugin-catalog@main/index.json` | jsDelivr 镜像 | 同步上游；jsDelivr 偶发连接重置，校验脚本中标记为 optional |
 | dsh-plugin-catalog (npm) | `https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json` | npm/CDN 分发（国内 dshmarket 读取） | 上游发 npm 包时重建 |
-| KUN-NNN/dsh-plugin-market-index | `https://kun-nnn.github.io/dsh-plugin-market-index/index.json` | 每日镜像（北京时间 02:00） | 同步上游，但**自带 DSH 版本过滤**，见第三节 |
 
 **发版动作**：npm 新版本发布后，上游目录自动重抓 npm 元数据并重建；**不要在每个版本下到已合并的 PR 里刷评论**。只有当条目描述、分类、兼容范围或作者信息需要更新时，才向 `awesome-dsh-plugin` 提 PR 修改 `data/plugins/Congxiang1994__dsh-qa-mode.yml`（只改自己这一条，一个 PR 最多 3 条）。
 
@@ -32,17 +33,12 @@
 | dshfind | `https://api.dshfind.com/market/dsh-index.json` | 每日同步 `dsh-plugin` topic | **自动**：topic 扫到了，索引已列出 2.2.4；[hikariming/dshfind#96](https://github.com/hikariming/dshfind/pull/96) 从未合并也不需要，2026-12-28 已评论说明并关闭 | 只保留 topic `dsh-plugin`，不发逐版评论、不再提 PR |
 | xivie-a/dsh-market | `https://xivie-a.github.io/dsh-market/index.json`；[xivie-a/dsh-market#1](https://github.com/xivie-a/dsh-market/issues/1) | 人工审核，每 6 小时重建 | **人工审核，且只刷 Issue 没有用**：#1 自 11-26 只有我们自己的 6 条评论，维护者从未回复，仓库 11-13 后没再推代码。其 `PULL_REQUEST_TEMPLATE.md` / `review-policy.md` 的正确流程是向 `plugins.txt` 加一行 + `overrides.json` 补标题/分类 + `docs/review-log.md` 记一条，提 PR。**2026-12-28 已按此提 [PR #3](https://github.com/xivie-a/dsh-market/pull/3)** 并在 #1 留言 | 等待 PR #3 人工审核；合并后每 6 小时自动从 npm 重建。不再每版在 #1 评论催更（维护者不处理 Issue） |
 
-## 三、其它场景索引源（自动抓取 / 镜像 / 个人精选）
+## 三、其它场景索引源（自动抓取 / 镜像）
 
 | 源 | 地址 | 场景 | 机制 / 2026-12-28 状态与根因 |
 |---|---|---|---|
 | dpharness 严选 | `https://dpharness.com/market/index.json` | 严选目录、Desktop 来源面板 | 同步上游；目前显示 2.1.0，属于它自己的重建/跟随滞后，不是提交入口问题；复核即可 |
-| Sher-ryKarl/dsh-market-index | `https://gcore.jsdelivr.net/gh/Sher-ryKarl/dsh-market-index@main/market-index.json` | 抓 npm `dsh-plugin` 关键词按流行度排序 | **自动且只取前 120 名**（`build_index.py` 的 `MAX = 120`，按 npm search `score.final` 倒序截断）。我们不在前 120，所以 absent 是按设计截断，**没有提交入口**，不是我们漏交。须用 jsDelivr 直连（DSH 拒绝重定向）；脚本标记为 optional |
-| KUN-NNN/dsh-plugin-market-index | `https://kun-nnn.github.io/dsh-plugin-market-index/index.json` | 上游的每日镜像 | 它的 `build.mjs`（第 15 行）默认 `DSH_VERSIONS = 0.2.1-rc.5,0.2.2-rc.1,0.2.2-rc.3`，`compatible()` 用 `semver.satisfies(dshVersion, range)` 逐版本过滤，`versions.length === 0` 时把整个插件丢掉。我们所有版本的 `engines.dsh` 都是 `>=0.3.0-rc.4`，对 0.2.x 三个版本全是 false，于是被整条过滤——**不是我们的提交问题**。**2026-12-28 已提 [KUN-NNN#1](https://github.com/KUN-NNN/dsh-plugin-market-index/issues/1)** 说明根因并建议把 `DSH_VERSIONS` 加入当前 DSH 版本（0.3.0-rc.4 / 0.4.0-rc.1）；修复前脚本标记为 optional |
 | 1024 Store / dsh 社区商店 | GitHub topic `dsh-plugin` 自动抓取 | 通用社区商店 | 已满足 topic，无需逐版提交 |
-| gougou1993 个人索引 | `https://gougou1993.github.io/gougou1993-dsh-plugin-index-repo/index.json` | 个人精选（8 条） | 个人手工维护，不对外征集；**不是提交问题**，optional |
-| tacyzo/dsh-plugins | `https://raw.githubusercontent.com/tacyzo/dsh-plugins/main/index.json` | `dsh-market-seed` 预置的自建索引示例 | README 写明「里面的插件都是我自己的定制版本」，他人的收录 Issue 无人处理；**不对外收录**，optional |
-| 18620015382/dsh-plugin-index | `https://cdn.jsdelivr.net/gh/18620015382/dsh-plugin-index@main/index.json` | 11 个经作者实测的插件 | 作者个人精选、无投稿入口，仓库 11-12 后未更新；**不是提交问题**，optional |
 
 ## 四、已停更 / 不建议投入的源
 
@@ -53,7 +49,7 @@
 
 ## 五、发版时的动作（每次新版本）
 
-**核心规矩：只走各源官方认可、且实际有效的提交方式；有公开提交入口的源要主动提交，没有入口或按设计过滤的源不要假装提交、也不要刷评论。** 提交即返回，不阻塞等待各源重建（异步）。
+**核心规矩：只走各源官方认可、且实际有效的提交方式；有公开提交入口的源要主动提交，没有入口或按设计过滤的源不要假装提交、也不要刷评论。** 提交即返回，不阻塞等待各源重建（异步）。已移出清单的源不再复核、不再提交。
 
 `npm run submit-indexes`（`scripts/submit-indexes.mjs`）只做下面两个真实有效的频道，其余只打印提醒；dsh.so 另由官方页面驱动脚本提交：
 
@@ -69,17 +65,15 @@
 - **xivie-a/dsh-market**：人工审核；提 PR（`plugins.txt` + `overrides.json` + `docs/review-log.md`），已提 PR #3，等待审核；合并后自动重建。
 - **dshfind**：保留 topic `dsh-plugin`，每日自动同步；旧 PR #96 已关闭，不逐版评论。
 - **awesome-dsh-plugin**：上游自动重建；只有条目字段变化才提 PR 改自己的 YAML，不在合并的 PR 下逐版催更。
-- **KUN-NNN**：镜像自身的 0.2.x 版本过滤导致 absent，已提 Issue #1 等维护者修；不应作为我们的提交动作。
-- **Sher-ryKarl / 三个个人索引**：按设计不下发/不对外征集，没有可用的提交入口，不投入。
 
 发版步骤：
 
 1. `./scripts/release.sh <bump>`：校验、bump、commit/tag/push、`npm publish`、registry 短探针、npmmirror sync、`npm run submit-indexes`（真实频道，非阻塞）。
 2. dsh.so：`release.sh` 已自动调用 `npm run submit-dshso`（官方 Submit 页面：`Run checks` → `Submit to dsh.so`，失败非阻塞）；若失败则按页面人工重试，结果记回本文件。若条目描述或兼容范围变化，向 `awesome-dsh-plugin` 提 PR 更新 `data/plugins/Congxiang1994__dsh-qa-mode.yml`。
-3. 索引源重建窗口过后按需跑 `npm run indexes`（覆盖全部 17 个活跃源；optional 的记 `[optional]`，不参与失败判定），记录每个源的 `listed@<版本>` / `outdated@<版本>` / `absent` / `unreachable`，并按上面的根因表区分「重建滞后」「按设计过滤」「人工待审」。
+3. 索引源重建窗口过后按需跑 `npm run indexes`（覆盖清单中全部 12 个在册活跃源，其中 pyre-z 为 optional；optional 的记 `[optional]`，不参与失败判定），记录每个源的 `listed@<版本>` / `outdated@<版本>` / `absent` / `unreachable`，并按上面的根因表区分「重建滞后」「正常未进榜」「人工待审」。
 4. 按 [发布方式](release.md#发完版还要同步本机) 把本机 profile 更新到该精确版本。
 
-> 汇报口径：npm `dist-tags.latest` 是发布是否成功的唯一判据；索引滞后不算发布失败，但必须如实列出每个源的状态，并说明是「待重建」「待人工审核」「按设计过滤」还是「提交方式错误」。
+> 汇报口径：npm `dist-tags.latest` 是发布是否成功的唯一判据；索引滞后不算发布失败，但必须如实列出在册源的状态，并说明是「待重建」「待人工审核」「正常未进榜」还是「提交方式错误」。
 
 ### 2026-12-28 复核结果速查（npm latest = 2.3.0）
 
@@ -90,6 +84,3 @@
 | dsh.works | `unreachable`（超时） | 探测超时，待重试；非提交判定 |
 | dsh.so 全量市场 / top-rank | `absent` | 全量市场：旧脚本直连提交不合官方 schema，已改官方页面重提 2.3.0（待审核/重建）；top-rank：未进榜属正常 |
 | xivie-a | `absent` | 人工审核停滞；已按仓库 PR 流程提 PR #3 |
-| KUN-NNN | `absent` | 镜像 0.2.x 版本过滤；已提 Issue #1 |
-| Sher-ryKarl | `absent` | 流行度前 120 截断，无提交入口 |
-| gougou1993 / tacyzo / 18620015382 | `absent` | 个人/实测精选，不对外收录，optional |

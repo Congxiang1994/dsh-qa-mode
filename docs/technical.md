@@ -8,12 +8,12 @@
 
 | 措施 | 做了什么 | 效果 |
 |---|---|---|
-| 完整人格 | `persona.complete: true`，不再继承编码 Agent 的交付物指引、文件引用规则 | 系统提示词 **9029 → 672** 字符（实测，DSH 0.4.0-rc.1） |
+| 完整人格 | `persona.complete: true`，不再继承编码 Agent 的交付物指引、文件引用规则 | 系统提示词 **11706 → 672** 字符（实测，DSH 0.4.0-rc.1 + `dsh-free-search` 1.7.0） |
 | 并发检索 | 提示词要求把独立检索放进同一条回复并发发起；`searchMaxQueries: 10` 允许一次调用覆盖多个子事实 | 多个子问题不再逐轮串行，总耗时由最慢的一路决定而非各路相加 |
 | 检索收紧 | 一次检索 8 条、每条摘要 400 字符 | 单次检索输出压到 ~3 K 字符（默认是 10 条 × 800） |
 | 抓取收紧 | `fetchMaxOutputChars: 60000`、`fetchTimeoutMs: 45000` | 单页上限从 ~5 万 token 降到 ~1.5 万，且适配分层抓取的超时 |
 | 结果裁剪 | 挂上 `tool-result-pruner`（阈值 8 KB，保留首尾） | 超长网页正文不再原样驻留并逐轮重发 |
-| 原生白名单 | 预设挂载自己的 `tool-registry-native`，`allow` 只列本插件 4 个工具和 `dsh-free-search` 1.4.10 的 11 个检索工具 | 宿主注册的 4 个工具（2.90 KB）与其它未列名工具不再进入请求 |
+| 原生白名单 | 预设挂载自己的 `tool-registry-native`，`allow` 只列本插件 4 个工具和 `dsh-free-search` 1.7.0 的 12 个检索工具 | 未列名的宿主工具与其它插件工具不再进入请求 |
 
 > 检索条数 2026-12-02 从 5 提到 8：一次调用可以传 10 个 query，结果按轮询合并后再统一截断，5 条意味着 10 个子问题共用 5 个来源，平均每个问题不到 1 条，多 query 的收益被结果上限吃掉了。8 条让它在 3 KB 左右，仍远低于默认的 10 条 × 800 字符。
 
@@ -48,24 +48,25 @@ DSH 的工具执行器本来就用滚动池并发执行同一批工具调用（�
 
 | 场景 | 工具数 | 工具 schema | 系统提示词 |
 |---|---|---|---|
-| 标准模式 | 46 | 42.74 KB | 9029 字符 |
-| 问答模式（装了 `dsh-free-search` 1.4.10，默认） | 15 | 10.03 KB | 672 字符 |
-| 问答模式（关掉全部 11 个免费检索工具） | 4 | 1.36 KB | 672 字符 |
+| 标准模式 | 60 | 54.00 KB | 11706 字符 |
+| 问答模式（装了 `dsh-free-search` 1.7.0，默认） | 16 | 12.69 KB | 672 字符 |
+| 问答模式（关掉全部 12 个免费检索工具） | 4 | 1.36 KB | 672 字符 |
 | 问答模式（只留 `advanced_search`/`research`/`weather`） | 7 | 3.35 KB | 672 字符 |
 
-15 个的构成：本插件只声明 4 个（`read`、`read_image`、`web_search`、`web_fetch`，合计 1.36 KB）；11 个是 `dsh-free-search` 1.4.10 注册到 Host 层的检索工具（8.67 KB）。旧版会从宿主漏进来的 4 个工具（`create_worktree`、`load_workspace_dependencies`、`sidebar_open`、`working_directory`，合计 2.90 KB）已被 `tool-registry-native.allow` 过滤，不在请求里。`dsh-free-search` 1.4.10 另外提供的 `file_search`（默认注册，1.11 KB）、`parallel_fetch`（默认关闭，需经用户同意）和工具箱 `extra_search` 刻意不在白名单里：它们分别带来本地仓库检索和询问用户流程，超出问答模式的边界，schema 也不进入请求。
+16 个的构成：本插件只声明 4 个（`read`、`read_image`、`web_search`、`web_fetch`，合计 1.36 KB）；12 个是 `dsh-free-search` 1.7.0 注册到 Host 层的检索工具（11.33 KB，其中 1.5.0 新增的 `image_search` 占 2.66 KB）。旧版会从宿主漏进来的未列名工具已被 `tool-registry-native.allow` 过滤，不在请求里。`dsh-free-search` 1.7.0 另外提供的 `file_search`（默认注册，1.09 KB）、`parallel_fetch`（默认 `ask`，需经用户同意，0.38 KB）、工具箱 `extra_search` 和可选扩展 `deep_research` 刻意不在白名单里：它们分别带来本地仓库检索、询问用户流程和无人值守深研，超出问答模式的边界，schema 也不进入请求。
 
-**注意 4 个那一行是下限**：白名单是预设自己挂载的原生注册表，未列名的宿主工具不再出现；关掉全部 11 个 Free Search 工具后只剩本插件声明的 4 个（1.36 KB）。没装 `dsh-free-search` 时默认就是这 4 个。旧版本里那 4 个宿主工具无法声明式排除，0.3.0-rc.3+ 的 `allow` 列表解决了它。
+**注意 4 个那一行是下限**：白名单是预设自己挂载的原生注册表，未列名的宿主工具不再出现；关掉全部 12 个 Free Search 工具后只剩本插件声明的 4 个（1.36 KB）。没装 `dsh-free-search` 时默认就是这 4 个。旧版本里那些宿主工具无法声明式排除，0.3.0-rc.3+ 的 `allow` 列表解决了它。
 
 ## 还能更省：关掉用不上的检索工具
 
-装了 `dsh-free-search` 1.4.10 时，它会把 11 个检索类工具一起注册到 Host 层；它们都在本插件的 `allow` 白名单里，所以照常出现在问答模式。在**设置 → 插件 → Free Search → 工具开关**里关掉不用的，schema 会随之从上下文消失：
+装了 `dsh-free-search` 1.7.0 时，它会把 12 个检索类工具一起注册到 Host 层；它们都在本插件的 `allow` 白名单里，所以照常出现在问答模式。在**设置 → 插件 → Free Search → 工具开关**里关掉不用的，schema 会随之从上下文消失：
 
 | 工具 | 建议 | 理由 |
 |---|---|---|
 | `web_search` / `web_fetch` | 保留 | 基础能力 |
 | `advanced_search` | 保留 | 唯一支持时间过滤的检索 |
 | `research` | 保留 | 一次拿多源证据包 |
+| `image_search` | 按需 | 图片搜索/以图搜图才需要；schema 最大（2.66 KB），可关掉换成其他工具 |
 | `platform_search` | 按需 | 只在查 GitHub/B站/知乎等站内内容时用 |
 | `weather` | 按需 | 天气类问题走专用源更准 |
 | `scholar_citations` / `scholar_fulltext` | 按需 | 只在查论文引用关系或开放获取全文时用 |
@@ -75,4 +76,4 @@ DSH 的工具执行器本来就用滚动池并发执行同一批工具调用（�
 | `video_search` | 可关 | 问答很少需要视频结果 |
 | `domain_search` | 可关 | 垂直源直查，专业场景才用 |
 
-关掉全部 11 个后是 4 个工具 / 1.36 KB，比默认 15 个 / 10.03 KB 再省 86%；只保留 `advanced_search`、`research`、`weather` 三个时是 7 个工具 / 3.35 KB，省 67%，通常是收益和能力的平衡点。
+关掉全部 12 个后是 4 个工具 / 1.36 KB，比默认 16 个 / 12.69 KB 再省 89%；只保留 `advanced_search`、`research`、`weather` 三个时是 7 个工具 / 3.35 KB，省 74%，通常是收益和能力的平衡点。

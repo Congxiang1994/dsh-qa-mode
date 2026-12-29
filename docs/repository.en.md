@@ -29,7 +29,7 @@ dsh-qa-mode/
 │   ├── verify-session.mjs    # behavioural check against a real session log
 │   ├── measure.mjs           # the source of the numbers: tools, schema bytes, prompt chars
 │   ├── stats.mjs             # usage tracking: download counts, judged real vs mirror noise
-│   ├── check-indexes.mjs     # recheck all 17 active plugin index sources and their versions
+│   ├── check-indexes.mjs     # recheck all active plugin index sources on the list (currently 12) and their versions
 │   ├── submit-indexes.mjs    # per-release submission to working manual channels (npmmirror, dshopen #804)
 │   ├── submit-dshso.mjs      # drives the official dsh.so Submit page to validate and submit (no direct API POST)
 │   ├── release.sh            # full release: check -> bump -> check -> commit/tag/push -> npm -> verify -> mirror -> indexes

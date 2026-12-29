@@ -16,16 +16,16 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const failures = []
 
 /**
- * Tools the QA preset's native registry admits: its own four, then the eleven
- * retrieval tools of dsh-free-search 1.4.10 (the same names it has shipped
- * since 1.2.1). Its newer file_search, parallel_fetch and toolbox extra_search
- * are deliberately not admitted. Pinned here so the patch, the verifier and
- * the docs cannot drift apart silently.
+ * Tools the QA preset's native registry admits: its own four, then the twelve
+ * retrieval tools of dsh-free-search 1.7.0 (image_search joined the eleven
+ * older names in 1.5.0). Its file_search, parallel_fetch, toolbox extra_search
+ * and optional deep_research extension are deliberately not admitted. Pinned
+ * here so the patch, the verifier and the docs cannot drift apart silently.
  */
 const ALLOWED_TOOLS = [
   'read', 'read_image', 'web_search', 'web_fetch',
   'advanced_search', 'cache_search', 'domain_search', 'free_search_test',
-  'multi_search', 'platform_search', 'research', 'scholar_citations',
+  'image_search', 'multi_search', 'platform_search', 'research', 'scholar_citations',
   'scholar_fulltext', 'video_search', 'weather',
 ]
 

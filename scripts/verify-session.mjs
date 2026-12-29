@@ -44,7 +44,7 @@ const REQUIRED_TOOLS = ['read', 'read_image', 'web_search', 'web_fetch']
 const ALLOWED_TOOLS = new Set([
   'read', 'read_image', 'web_search', 'web_fetch',
   'advanced_search', 'cache_search', 'domain_search', 'free_search_test',
-  'multi_search', 'platform_search', 'research', 'scholar_citations',
+  'image_search', 'multi_search', 'platform_search', 'research', 'scholar_citations',
   'scholar_fulltext', 'video_search', 'weather',
 ])
 
@@ -80,8 +80,8 @@ const REQUIRED_PROMPT_PHRASES = [
 /**
  * Request budgets. These are regression guards, not targets.
  *
- * Measured on DSH 0.4.0-rc.1 with dsh-free-search 1.4.10 mounted
- * (`npm run measure`): 15 tools / 10269 schema bytes / 672 prompt characters.
+ * Measured on DSH 0.4.0-rc.1 with dsh-free-search 1.7.0 mounted
+ * (`npm run measure`): 16 tools / 12995 schema bytes / 672 prompt characters.
  * The allow-list removes the four host tools (2967 bytes) the old composition
  * leaked. The ceilings sit just above the measurement so host drift has room
  * but a regression cannot hide. Keep each ceiling within ~10% of the measured
@@ -89,21 +89,21 @@ const REQUIRED_PROMPT_PHRASES = [
  */
 const BUDGETS = {
   systemPromptChars: 900,
-  toolSchemaBytes: 11300,
-  toolCount: 16,
+  toolSchemaBytes: 14300,
+  toolCount: 17,
   timeContextChars: 340,
   locationContextChars: 150,
 }
 
 /**
- * Last measured against DSH 0.4.0-rc.1 + dsh-free-search 1.4.10 (`npm run
+ * Last measured against DSH 0.4.0-rc.1 + dsh-free-search 1.7.0 (`npm run
  * measure`): the time reminder is 299 framed chars, the location reminder 101.
  * The self-test asserts the budgets never drop below these values.
  */
 const MEASURED = {
   systemPromptChars: 672,
-  toolSchemaBytes: 10269,
-  toolCount: 15,
+  toolSchemaBytes: 12995,
+  toolCount: 16,
   timeContextChars: 299,
   locationContextChars: 101,
 }
