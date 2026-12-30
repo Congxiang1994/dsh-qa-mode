@@ -50,7 +50,7 @@ native registry's allow-list; turning off unused search tools drops it to 4
 tools / 1.36 KB.
 
 The figures come from `npm run measure` reading a real session, currently
-DSH 0.4.0-rc.2 with `dsh-free-search` 1.7.0. They change with the profile,
+DSH 0.4.0-rc.2 with `dsh-free-search` 1.7.4. They change with the profile,
 which is exactly why they are measured rather than remembered.
 
 ## Why it is faster
@@ -58,7 +58,7 @@ which is exactly why they are measured rather than remembered.
 Not a smaller model — a shorter request, plus three concrete things:
 
 - **Fewer tools** — sixteen: twelve are retrieval tools registered by
-  `dsh-free-search` 1.7.0 (including the `image_search` added in 1.5.0) and only four are declared by this bundle itself. The `allow` list on
+  `dsh-free-search` 1.7.4 (including the `image_search` added in 1.5.0) and only four are declared by this bundle itself. The `allow` list on
   `tool-registry-native` keeps out unlisted host and third-party tools such as
   `create_worktree`, `load_workspace_dependencies`, `sidebar_open` and
   `working_directory`.
@@ -112,7 +112,7 @@ and every search would fail with `configured web provider is not registered`.
 That is why this is deliberately left open.
 
 The `tool-registry-native.allow` list already names the twelve retrieval tools
-of `dsh-free-search` 1.7.0; without that plugin those names are simply empty slots
+of `dsh-free-search` 1.7.4; without that plugin those names are simply empty slots
 and do not affect loading.
 
 ## Limits
@@ -120,7 +120,7 @@ and do not affect loading.
 - **It cannot change files.** No writes, edits, terminal, subagents or workflows.
   Switch back to Standard mode for that.
 - **Tools are allow-listed.** The preset admits only its own four tools and the
-  twelve retrieval tools of `dsh-free-search` 1.7.0; host tools and unlisted
+  twelve retrieval tools of `dsh-free-search` 1.7.4; host tools and unlisted
   tools from other plugins do not appear in Q&A mode. Add a tool to
   `tool-registry-native.allow` or switch back to Standard to use it.
 - **It does not read AGENTS.md.** Omitted on purpose, saving a few thousand

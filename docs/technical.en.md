@@ -8,12 +8,12 @@ Every Q&A request carries the full tool schemas and system prompt, so each kilob
 
 | Measure | What it does | Effect |
 |---|---|---|
-| Complete persona | `persona.complete: true` stops inheriting the coding agent's deliverable guidance and file-reference rules | system prompt **11706 → 672** chars (measured on DSH 0.4.0-rc.2 + `dsh-free-search` 1.7.0) |
+| Complete persona | `persona.complete: true` stops inheriting the coding agent's deliverable guidance and file-reference rules | system prompt **11612 → 672** chars (measured on DSH 0.4.0-rc.2 + `dsh-free-search` 1.7.4) |
 | Concurrent search | the persona tells the model to put independent searches in one reply; `searchMaxQueries: 10` lets one call cover several sub-facts | total wait tracks the slowest leg, not their sum |
 | Tighter search | 8 sources per search, 400 chars of summary each | one search's output bounded near 3 K chars (the default is 10 x 800) |
 | Tighter fetch | `fetchMaxOutputChars: 60000`, `fetchTimeoutMs: 45000` | one page capped at ~15 K tokens instead of ~50 K |
 | Result pruning | mounts `tool-result-pruner` (8 KB threshold, head and tail kept) | an oversized page body no longer sits verbatim and gets resent every step |
-| Native allow-list | the preset mounts its own `tool-registry-native` whose `allow` names only the bundle's 4 tools and `dsh-free-search` 1.7.0's 12 retrieval tools | unlisted host tools and tools from other plugins never reach the request |
+| Native allow-list | the preset mounts its own `tool-registry-native` whose `allow` names only the bundle's 4 tools and `dsh-free-search` 1.7.4's 12 retrieval tools | unlisted host tools and tools from other plugins never reach the request |
 
 ## The concurrency boundary
 
@@ -46,18 +46,18 @@ Produced by `npm run measure` from a real local session, not estimated. See [Dev
 
 | Scenario | Tools | Tool schemas | System prompt |
 |---|---|---|---|
-| Standard mode | 60 | 54.00 KB | 11706 chars |
-| Q&A with `dsh-free-search` 1.7.0 installed (default) | 16 | 12.69 KB | 672 chars |
+| Standard mode | 60 | 54.00 KB | 11612 chars |
+| Q&A with `dsh-free-search` 1.7.4 installed (default) | 16 | 12.69 KB | 672 chars |
 | Q&A with all 12 free-search tools turned off | 4 | 1.36 KB | 672 chars |
 | Q&A keeping only `advanced_search`/`research`/`weather` | 7 | 3.35 KB | 672 chars |
 
-Of the 16, this plugin declares only 4 (`read`, `read_image`, `web_search`, `web_fetch` — 1.36 KB together); 12 come from `dsh-free-search` 1.7.0 (11.33 KB, including the `image_search` added in 1.5.0 at 2.66 KB). Unlisted host tools that used to leak in are filtered out by `tool-registry-native.allow` and never reach the request. `dsh-free-search` 1.7.0 also ships `file_search` (registered by default, 1.09 KB), `parallel_fetch` (default `ask`, requires user approval, 0.38 KB), the toolbox's `extra_search` and the optional `deep_research` extension; they are deliberately not admitted because local repository search, the ask-user approval path and unattended deep research are outside Q&A mode's boundaries, so their schemas never enter the request either.
+Of the 16, this plugin declares only 4 (`read`, `read_image`, `web_search`, `web_fetch` — 1.36 KB together); 12 come from `dsh-free-search` 1.7.4 (11.33 KB, including the `image_search` added in 1.5.0 at 2.66 KB). Unlisted host tools that used to leak in are filtered out by `tool-registry-native.allow` and never reach the request. `dsh-free-search` 1.7.4 also ships `file_search` (registered by default, 1.09 KB), `parallel_fetch` (default `ask`, requires user approval, 0.38 KB), the toolbox's `extra_search` and the optional `deep_research` extension; they are deliberately not admitted because local repository search, the ask-user approval path and unattended deep research are outside Q&A mode's boundaries, so their schemas never enter the request either.
 
 **The 4-tool row is the floor.** The allow-list is a native registry the preset mounts itself, so unlisted host tools no longer appear; switching off all 12 Free Search tools leaves only the plugin's own four (1.36 KB). Without `dsh-free-search` installed those four are also the default. Older DSH could not exclude those host tools declaratively; the `allow` list in 0.3.0-rc.3+ fixes that.
 
 ## Going further: turn off search tools you never use
 
-With `dsh-free-search` 1.7.0 installed, it registers twelve retrieval tools into the host plane; all of them are on this plugin's `allow` list and therefore keep working in Q&A mode. Turn the unused ones off in **Settings → Plugins → Free Search → tool toggles**; their schemas then leave the context entirely:
+With `dsh-free-search` 1.7.4 installed, it registers twelve retrieval tools into the host plane; all of them are on this plugin's `allow` list and therefore keep working in Q&A mode. Turn the unused ones off in **Settings → Plugins → Free Search → tool toggles**; their schemas then leave the context entirely:
 
 | Tool | Suggestion | Why |
 |---|---|---|

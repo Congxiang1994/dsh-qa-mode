@@ -93,7 +93,7 @@
           # bytes — and any other plugin's tools came along too.
           #
           # The first four are this preset's own. The other twelve are the
-          # retrieval tools of dsh-free-search 1.7.0, including image_search
+          # retrieval tools of dsh-free-search 1.7.4, including image_search
           # added in 1.5.0: listing the names keeps that optional plugin's
           # retrieval power available in QA mode. Its file_search,
           # parallel_fetch, toolbox extra_search and optional deep_research

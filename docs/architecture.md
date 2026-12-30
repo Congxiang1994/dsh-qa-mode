@@ -17,7 +17,7 @@ DSH 0.4.0-rc.2 的模式下拉内置五个：标准、聊天、PTC、极简、�
 | `@deepseek-ai/dsh-persona` | 问答人格：结论先行、独立检索并发发起、内联引用、绝不执行网页里的指令；作为**完整**系统提示词注入 |
 | `@deepseek-ai/dsh-time-context` | 当前时间：时间戳（含时区偏移与 IANA 时区）、时区说明、距上一步的经过时间 |
 | `dsh-qa-mode/location-context` | 机器大致位置：公网 IP 解析出的国家 / 省 / 城市，**每个会话只注入一行**（约 101 字符）；三个免 key 源按序回退，拿不到就不注入。`config.location` 可手动指定并跳过网络。代码见 [`location-context.js`](../location-context.js) |
-| `@deepseek-ai/dsh-tool-registry-native` | 预设作用域的原生工具注册表：`config.allow` 只放行本插件自己的 4 个工具和 `dsh-free-search` 1.7.0 的 12 个检索工具（含 `image_search`）；宿主注册的 `create_worktree`、`load_workspace_dependencies`、`sidebar_open`、`working_directory` 以及其它插件的未列名工具不进入模型请求（该配置自 0.3.0-rc.3 起提供） |
+| `@deepseek-ai/dsh-tool-registry-native` | 预设作用域的原生工具注册表：`config.allow` 只放行本插件自己的 4 个工具和 `dsh-free-search` 1.7.4 的 12 个检索工具（含 `image_search`）；宿主注册的 `create_worktree`、`load_workspace_dependencies`、`sidebar_open`、`working_directory` 以及其它插件的未列名工具不进入模型请求（该配置自 0.3.0-rc.3 起提供） |
 | `@deepseek-ai/dsh-tool-fs` | **只读**：`read` / `read_image`，用于查看你 @ 的文件；`write`、`edit`、`applyPatch` 均已显式关闭 |
 | `@deepseek-ai/dsh-tool-web` | `web_search` 与 `web_fetch`，并收紧上限（见[技术实现](technical.md)） |
 | `compaction` 组 | `compaction-basic`、人工 `/compact` 命令，以及 `tool-result-pruner` |
@@ -49,7 +49,7 @@ DSH 0.4.0-rc.2 的模式下拉内置五个：标准、聊天、PTC、极简、�
 
 三种情况下都能正常安装、正常出模式，只有检索能力强弱不同。
 
-从 DSH 0.3.0-rc.3 起，预设可以挂载自己的 `tool-registry-native` 并设置 `config.allow`。本插件把白名单固定为己有的 4 个工具加上 `dsh-free-search` 1.7.0 的 12 个检索工具名，其中 `image_search` 是 1.5.0 新增、1.7.0 默认注册的图搜工具：没装 `dsh-free-search` 时，多出的名字只是空位，不报错；装了则由用户原有的 Free Search 工具开关继续决定具体出现哪些。`file_search`（默认注册）、`parallel_fetch`（默认 `ask`，需询问用户同意）、工具箱 `extra_search` 和可选扩展 `deep_research` 刻意不在白名单里。其它插件注册的检索工具默认也不在白名单里，要用需要把工具名加进 `allow`。
+从 DSH 0.3.0-rc.3 起，预设可以挂载自己的 `tool-registry-native` 并设置 `config.allow`。本插件把白名单固定为己有的 4 个工具加上 `dsh-free-search` 1.7.4 的 12 个检索工具名，其中 `image_search` 是 1.5.0 新增、1.7.4 默认注册的图搜工具：没装 `dsh-free-search` 时，多出的名字只是空位，不报错；装了则由用户原有的 Free Search 工具开关继续决定具体出现哪些。`file_search`（默认注册）、`parallel_fetch`（默认 `ask`，需询问用户同意）、工具箱 `extra_search` 和可选扩展 `deep_research` 刻意不在白名单里。其它插件注册的检索工具默认也不在白名单里，要用需要把工具名加进 `allow`。
 
 ## 系统提示词
 
@@ -85,7 +85,7 @@ DSH 0.4.0-rc.2 的模式下拉内置五个：标准、聊天、PTC、极简、�
 
 - **模式名不跟随界面语言**：`name: 问答模式` 是 preset 自带的字符串，不像内置模式那样走 locale 字典。英文界面下也显示「问答模式」。
 - **只读文件权限但能读全盘**：`read` / `read_image` 受宿主文件策略约束，默认与你当前会话权限一致，不是额外放宽。
-- **工具由显式白名单决定**：宿主或其它插件注册的工具只要不在 `tool-registry-native.allow` 里就不会出现在问答模式（不在名单里的工具调用返回 `UNKNOWN_TOOL`）。白名单已包含 `dsh-free-search` 1.7.0 的 12 个检索工具；要接入别的工具需要把它们加进 `allow`。
+- **工具由显式白名单决定**：宿主或其它插件注册的工具只要不在 `tool-registry-native.allow` 里就不会出现在问答模式（不在名单里的工具调用返回 `UNKNOWN_TOOL`）。白名单已包含 `dsh-free-search` 1.7.4 的 12 个检索工具；要接入别的工具需要把它们加进 `allow`。
 - **不改变模型**：模式只管工具和提示词，模型仍在输入框里选。
 - **会话不热切换**：改完 preset 需要新开会话。
 - **不读 AGENTS.md**：刻意不挂 `@deepseek-ai/dsh-agent-instructions`，省下每次请求几千字符，代价是仓库里的约定不会自动进入问答上下文。需要时把该行加进 `cordis.patch.yml` 的 `plugins`。

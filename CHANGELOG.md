@@ -3,6 +3,20 @@
 All notable changes to this project. Versions follow [SemVer](https://semver.org/);
 this is a plugin bundle, so the version tracks the declaration and the docs that ship with it.
 
+## [2.5.1] — 2026-12-30
+
+### Added
+
+- **`dsh-free-search` 1.7.4 support.** The preset's native allow-list still admits the same twelve retrieval tools: 1.7.4 adds no tools and changes neither `TOOL_IDS`, the toolbox layout nor the default tool switches (`file_search` stays default on, `parallel_fetch` default `ask`, `toolbox` default off). Its changes are per-session engine/mute switching with one-shot runtime-context notices, prefix-stable prompt refresh, cache and fetch-quality fixes, so no patch row changes. A real QA request on DSH 0.4.0-rc.2 + `dsh-free-search` 1.7.4 stays at 16 tools / 12,995 schema bytes / 672 system-prompt characters, with the 299-char clock and 101-char location reminders; `npm run verify` passes.
+
+### Fixed
+
+- **Incremental `system/message` admissions are rebuilt, not read as the whole prompt.** DSH 0.4.0-rc.2 records a changed prompt section as a `system/message` carrying only that section plus a replacement notice (`source.sections` marks `active` / `retired` and indexes the content block). When `dsh-free-search` 1.7.4 refreshed `free-search:engines` in a running Standard session, `measure.mjs` and `verify-session.mjs` read that delta as the system prompt instead of the 11,612-char effective prompt. Both scripts now fold every admission by section name, honor `reset` / `complete`, skip notice blocks and join active sections in order; the verifier's self-test adds a regression case (24 → 25).
+
+### Changed
+
+- **`dsh-free-search` 1.7.4 baseline across docs and figures.** Re-measured on 2026-12-30: Standard 60 tools / 54.00 KB / 11,612 chars (the free-search prompt section shrank 2,459 → 2,365 chars); Q&A 16 tools / 12,995 bytes (12.69 KB) / 672 chars; clock 299 / location 101. `scripts/validate.mjs` keeps all 16 allowed names unchanged, and the README, architecture, technical and development docs, the request-size figure and the issue template now quote `dsh-free-search` 1.7.4 and plugin version 2.5.1.
+
 ## [2.5.0] — 2026-12-30
 
 ### Added

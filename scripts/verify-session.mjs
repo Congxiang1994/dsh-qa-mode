@@ -80,7 +80,7 @@ const REQUIRED_PROMPT_PHRASES = [
 /**
  * Request budgets. These are regression guards, not targets.
  *
- * Measured on DSH 0.4.0-rc.2 with dsh-free-search 1.7.0 mounted
+ * Measured on DSH 0.4.0-rc.2 with dsh-free-search 1.7.4 mounted
  * (`npm run measure`): 16 tools / 12995 schema bytes / 672 prompt characters.
  * The allow-list removes the four host tools (2967 bytes) the old composition
  * leaked. The ceilings sit just above the measurement so host drift has room
@@ -96,7 +96,7 @@ const BUDGETS = {
 }
 
 /**
- * Last measured against DSH 0.4.0-rc.2 + dsh-free-search 1.7.0 (`npm run
+ * Last measured against DSH 0.4.0-rc.2 + dsh-free-search 1.7.4 (`npm run
  * measure`): the time reminder is 299 framed chars, the location reminder 101.
  * The self-test asserts the budgets never drop below these values.
  */
@@ -281,6 +281,53 @@ function systemPromptOf(message) {
 }
 
 /**
+ * Rebuild the effective system prompt from every `system/message` admission.
+ *
+ * DSH 0.4.0-rc.2 records incremental admissions: once a section is already
+ * committed, a later `system/message` carries only that section plus a
+ * replacement notice. Measuring only the last message then sizes the delta
+ * (a single replaced section), not the prompt the model runs with. Each
+ * admission names its sections in `source.sections` (index into `content`,
+ * `state: 'active' | 'retired'`); `reset`/`complete` clear earlier sections.
+ * Older logs without section metadata are a single self-contained message,
+ * so fall back to reading the last one whole.
+ * @param rows - parsed session log rows.
+ * @returns the active prompt text, or undefined when the log has none.
+ */
+export function effectiveSystemPrompt(rows) {
+  const messages = rows.filter(row => row.type === 'system/message')
+  if (messages.length === 0) return undefined
+  const hasSections = messages.some(row => Array.isArray(row.data?.message?.source?.sections))
+  if (!hasSections) return systemPromptOf(messages[messages.length - 1]?.data?.message)
+  const active = new Map()
+  for (const row of messages) {
+    const message = row.data?.message
+    const content = Array.isArray(message?.content) ? message.content : []
+    const source = message?.source ?? {}
+    const sections = Array.isArray(source.sections) ? source.sections : []
+    if (source.reset === true || source.complete === true) active.clear()
+    for (const section of sections) {
+      if (typeof section?.name !== 'string') continue
+      if (section.state === 'retired') {
+        active.delete(section.name)
+        continue
+      }
+      const text = content[section.contentIndex]?.text
+      if (typeof text !== 'string') continue
+      active.set(section.name, {
+        name: section.name,
+        order: Number.isFinite(section.order) ? section.order : 0,
+        text,
+      })
+    }
+  }
+  return [...active.values()]
+    .sort((left, right) => left.order - right.order || (left.name < right.name ? -1 : left.name > right.name ? 1 : 0))
+    .map(section => section.text)
+    .join('\n')
+}
+
+/**
  * Size the two injected runtime contexts by their durable message source.
  * A missing location-context or time-context kind means the plugin never
  * reached the model, which is exactly what this verifier exists to catch.
@@ -326,8 +373,6 @@ function readSession(file) {
   // The first one describes whatever the session was created with.
   const requests = rows.filter(row => row.type === 'request/header')
   const request = requests[requests.length - 1]
-  // The last system message likewise: `complete: true` rewrites it per preset.
-  const system = rows.filter(row => row.type === 'system/message').pop()
   return {
     createdWith: header?.agentPreset,
     agentPreset: request === undefined
@@ -335,7 +380,7 @@ function readSession(file) {
       : presetAt(header?.agentPreset, selections, request.seq ?? 0),
     createdAt: header?.createdAt,
     tools: request?.data?.header?.tools,
-    systemPrompt: systemPromptOf(system?.data?.message),
+    systemPrompt: effectiveSystemPrompt(rows),
     contexts: contextStats(rows),
   }
 }
@@ -450,6 +495,32 @@ function selfTest() {
     }
   }
 
+  /* DSH 0.4.0-rc.2 admits incremental system-prompt updates: a later message
+     can carry only one replaced section plus a notice. Rebuild the effective
+     prompt by section so a delta is never mistaken for the whole prompt. */
+  const admissions = [
+    { type: 'system/message', data: { message: {
+      content: [{ type: 'text', text: 'alpha' }, { type: 'text', text: 'beta' }],
+      source: { kind: 'system-prompt', sections: [
+        { name: 'a', order: 1, state: 'active', contentIndex: 0 },
+        { name: 'b', order: 2, state: 'active', contentIndex: 1 },
+      ] },
+    } } },
+    { type: 'system/message', data: { message: {
+      content: [{ type: 'text', text: 'The following replaces the earlier instructions from b.' }, { type: 'text', text: 'beta2' }],
+      source: { kind: 'system-prompt', sections: [
+        { name: 'b', order: 2, state: 'active', contentIndex: 1, noticeIndex: [0] },
+      ] },
+    } } },
+  ]
+  const rebuilt = effectiveSystemPrompt(admissions)
+  if (rebuilt !== 'alpha\nbeta2') {
+    console.error(`  FAIL  incremental system admissions — expected "alpha\\nbeta2", got ${JSON.stringify(rebuilt)}`)
+    failed += 1
+  } else {
+    console.log('  ok    incremental system admissions rebuild the effective prompt')
+  }
+
   /* Budgets must actually bite. The fixtures above are sized from BUDGETS, so a
      ceiling raised past the real composition would still pass them; assert the
      shipped composition stays under it instead. */
@@ -466,7 +537,7 @@ function selfTest() {
     console.error(`verify-session: ${failed} self-test case(s) did not behave as documented`)
     process.exit(1)
   }
-  console.log(`verify-session: ${cases.length + attributions.length + Object.keys(MEASURED).length} self-test cases behaved as documented`)
+  console.log(`verify-session: ${cases.length + attributions.length + 1 + Object.keys(MEASURED).length} self-test cases behaved as documented`)
 }
 
 function main(argv) {

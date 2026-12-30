@@ -98,6 +98,54 @@ function presetAt(createdWith, selections, seq) {
 }
 
 /**
+ * Rebuild the effective system prompt from every `system/message` admission.
+ *
+ * DSH 0.4.0-rc.2 records incremental admissions: a later `system/message` may
+ * carry only one replaced section plus a notice, so reading the last message
+ * alone measures that delta instead of the prompt the model runs with. Each
+ * admission names its sections in `source.sections` (index into `content`,
+ * `state: 'active' | 'retired'`); `reset`/`complete` clear earlier sections.
+ * Older logs without section metadata fall back to the last message whole.
+ * @param rows - parsed session log rows.
+ * @returns the active prompt text, or undefined when the log has none.
+ */
+function effectiveSystemPrompt(rows) {
+  const messages = rows.filter(row => row.type === 'system/message')
+  if (messages.length === 0) return undefined
+  const hasSections = messages.some(row => Array.isArray(row.data?.message?.source?.sections))
+  const blocksOf = message => Array.isArray(message?.content)
+    ? message.content.map(block => typeof block?.text === 'string' ? block.text : '').join('\n')
+    : undefined
+  if (!hasSections) return blocksOf(messages[messages.length - 1]?.data?.message)
+  const active = new Map()
+  for (const row of messages) {
+    const message = row.data?.message
+    const content = Array.isArray(message?.content) ? message.content : []
+    const source = message?.source ?? {}
+    const sections = Array.isArray(source.sections) ? source.sections : []
+    if (source.reset === true || source.complete === true) active.clear()
+    for (const section of sections) {
+      if (typeof section?.name !== 'string') continue
+      if (section.state === 'retired') {
+        active.delete(section.name)
+        continue
+      }
+      const text = content[section.contentIndex]?.text
+      if (typeof text !== 'string') continue
+      active.set(section.name, {
+        name: section.name,
+        order: Number.isFinite(section.order) ? section.order : 0,
+        text,
+      })
+    }
+  }
+  return [...active.values()]
+    .sort((left, right) => left.order - right.order || (left.name < right.name ? -1 : left.name > right.name ? 1 : 0))
+    .map(section => section.text)
+    .join('\n')
+}
+
+/**
  * The last request a session sent, attributed to the preset it ran under.
  *
  * The *last* header, not the first: the newest header is the only one that
@@ -123,7 +171,6 @@ function readSession(file) {
     .filter(selection => typeof selection.preset === 'string')
   const requests = rows.filter(row => row.type === 'request/header')
   const request = requests[requests.length - 1]
-  const system = rows.filter(row => row.type === 'system/message').pop()
   const contexts = { time: { count: 0, maxChars: 0 }, location: { count: 0, maxChars: 0 } }
   for (const row of rows) {
     if (row.type !== 'user/message') continue
@@ -144,11 +191,9 @@ function readSession(file) {
     createdAt: header?.createdAt,
     steps: rows.filter(row => row.type === 'step/start').length,
     tools: request?.data?.header?.tools,
-    // DSH 0.3.0-rc.4 stores one content block per prompt section; sum them all
-    // instead of measuring only the first block of a standard prompt.
-    systemPrompt: Array.isArray(system?.data?.message?.content)
-      ? system.data.message.content.map(block => typeof block?.text === 'string' ? block.text : '').join('\n')
-      : undefined,
+    // Rebuild the active sections: since 0.4.0-rc.2 a later system/message may
+    // be an incremental section replacement, not a self-contained prompt.
+    systemPrompt: effectiveSystemPrompt(rows),
     contexts,
   }
 }

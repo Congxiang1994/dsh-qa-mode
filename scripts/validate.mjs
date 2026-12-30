@@ -17,7 +17,7 @@ const failures = []
 
 /**
  * Tools the QA preset's native registry admits: its own four, then the twelve
- * retrieval tools of dsh-free-search 1.7.0 (image_search joined the eleven
+ * retrieval tools of dsh-free-search 1.7.4 (image_search joined the eleven
  * older names in 1.5.0). Its file_search, parallel_fetch, toolbox extra_search
  * and optional deep_research extension are deliberately not admitted. Pinned
  * here so the patch, the verifier and the docs cannot drift apart silently.
