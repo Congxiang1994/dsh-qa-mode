@@ -50,7 +50,7 @@ native registry's allow-list; turning off unused search tools drops it to 4
 tools / 1.36 KB.
 
 The figures come from `npm run measure` reading a real session, currently
-DSH 0.4.0-rc.1 with `dsh-free-search` 1.7.0. They change with the profile,
+DSH 0.4.0-rc.2 with `dsh-free-search` 1.7.0. They change with the profile,
 which is exactly why they are measured rather than remembered.
 
 ## Why it is faster

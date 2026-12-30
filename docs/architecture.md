@@ -4,7 +4,7 @@
 
 ## 模式定位
 
-DSH 0.4.0-rc.1 的模式下拉内置五个：标准、聊天、PTC、极简、创造。本插件再加一个——**问答模式**，排在标准之后、聊天之前，仍在第二格，不在列表最下面。
+DSH 0.4.0-rc.2 的模式下拉内置五个：标准、聊天、PTC、极简、创造。本插件再加一个——**问答模式**，排在标准之后、聊天之前，仍在第二格，不在列表最下面。
 
 位置由预设的 `order` 决定，按数值升序：内置五个是 `1 / 2 / 3 / 4 / 5`（标准 1、聊天 2、PTC 3、极简 4、创造 5），本插件用 `1.5` 插进第二格。这样不必改动任何内置预设的编号——本插件也改不动它们。
 
@@ -22,7 +22,7 @@ DSH 0.4.0-rc.1 的模式下拉内置五个：标准、聊天、PTC、极简、�
 | `@deepseek-ai/dsh-tool-web` | `web_search` 与 `web_fetch`，并收紧上限（见[技术实现](technical.md)） |
 | `compaction` 组 | `compaction-basic`、人工 `/compact` 命令，以及 `tool-result-pruner` |
 
-刻意不挂：`bash`、任何 shell、写文件、子代理、工作流、技能、Office、待办、目标、定时任务、计划模式、AGENTS.md 指令加载；0.4.0-rc.1 内置 Chat 预设使用的 `latest-reminder`（与 `time-context` 重叠，且逐轮追加）和 `working-directory-context`（问答模式不暴露工作目录任务）也不挂。
+刻意不挂：`bash`、任何 shell、写文件、子代理、工作流、技能、Office、待办、目标、定时任务、计划模式、AGENTS.md 指令加载；0.4.0-rc.2 内置 Chat 预设使用的 `latest-reminder`（与 `time-context` 重叠，且逐轮追加）和 `working-directory-context`（问答模式不暴露工作目录任务）也不挂。
 
 ### 运行时上下文只有两样
 
@@ -77,7 +77,7 @@ DSH 0.4.0-rc.1 的模式下拉内置五个：标准、聊天、PTC、极简、�
 
 ## 要求
 
-- DSH `>=0.3.0-rc.4`（写在 `engines.dsh`；已在 0.4.0-rc.1 上实测。只设技术下限、不设上限，后续 DSH 不会因版本要求被禁用，从而避免 profile 里 `selectedDefault: qa` 在新会话报找不到问答模式。白名单依赖 0.3.0-rc.3 才出现的 `tool-registry-native.allow`，因此不再声明 0.2 线和 0.3.0-rc.2 及更早版本；代价是未来若 DSH 出现破坏性改动，插件会先尝试加载而不是被干净拒绝）
+- DSH `>=0.3.0-rc.4`（写在 `engines.dsh`；已在 0.4.0-rc.2 上实测。只设技术下限、不设上限，后续 DSH 不会因版本要求被禁用，从而避免 profile 里 `selectedDefault: qa` 在新会话报找不到问答模式。白名单依赖 0.3.0-rc.3 才出现的 `tool-registry-native.allow`，因此不再声明 0.2 线和 0.3.0-rc.2 及更早版本；代价是未来若 DSH 出现破坏性改动，插件会先尝试加载而不是被干净拒绝）
 - 宿主组合需挂载：`dsh-tool-registry-native`、`dsh-tool-web`、`dsh-tool-fs`、`dsh-persona`、`dsh-time-context`、`dsh-compaction-basic`、`dsh-command-compact`、`dsh-compaction-tool-result-pruner`
 - 官方 Web / Desktop profile 默认全部满足
 

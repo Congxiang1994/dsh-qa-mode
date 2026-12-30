@@ -80,7 +80,7 @@ const REQUIRED_PROMPT_PHRASES = [
 /**
  * Request budgets. These are regression guards, not targets.
  *
- * Measured on DSH 0.4.0-rc.1 with dsh-free-search 1.7.0 mounted
+ * Measured on DSH 0.4.0-rc.2 with dsh-free-search 1.7.0 mounted
  * (`npm run measure`): 16 tools / 12995 schema bytes / 672 prompt characters.
  * The allow-list removes the four host tools (2967 bytes) the old composition
  * leaked. The ceilings sit just above the measurement so host drift has room
@@ -96,7 +96,7 @@ const BUDGETS = {
 }
 
 /**
- * Last measured against DSH 0.4.0-rc.1 + dsh-free-search 1.7.0 (`npm run
+ * Last measured against DSH 0.4.0-rc.2 + dsh-free-search 1.7.0 (`npm run
  * measure`): the time reminder is 299 framed chars, the location reminder 101.
  * The self-test asserts the budgets never drop below these values.
  */
@@ -270,7 +270,7 @@ function presetAt(createdWith, selections, seq) {
 
 /**
  * Join every text block of a system message. Since DSH 0.3.0-rc.4 (still true
- * on 0.4.0-rc.1) a prompt is stored as one block per prompt section; reading
+ * on 0.4.0-rc.2) a prompt is stored as one block per prompt section; reading
  * only `content[0].text` measures the first section instead of the whole
  * prompt. A complete persona such as this preset's is still a single block.
  */

@@ -12,7 +12,7 @@
   <rect width="900" height="370" fill="#0B0F17"/>
 
   <text x="40" y="48" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif" font-size="17" font-weight="600" fill="#E9EFF7">同一句问题，两种模式的请求体积</text>
-  <text x="40" y="70" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif" font-size="12" fill="#5C6B80">DSH 0.4.0-rc.1 · 已安装 dsh-free-search 1.7.0 · npm run measure 实测</text>
+  <text x="40" y="70" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif" font-size="12" fill="#5C6B80">DSH 0.4.0-rc.2 · 已安装 dsh-free-search 1.7.0 · npm run measure 实测</text>
 
   <!-- tool schema -->
   <text x="40" y="112" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif" font-size="11.5" font-weight="600" fill="#5C6B80" letter-spacing="0.8">工具 SCHEMA</text>

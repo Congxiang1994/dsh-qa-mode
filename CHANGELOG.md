@@ -3,6 +3,16 @@
 All notable changes to this project. Versions follow [SemVer](https://semver.org/);
 this is a plugin bundle, so the version tracks the declaration and the docs that ship with it.
 
+## [2.5.0] — 2026-12-30
+
+### Added
+
+- **DSH 0.4.0-rc.2 support, verified against the running release.** A real QA request on DSH 0.4.0-rc.2 with `dsh-free-search` 1.7.0 carries the same 16 tools / 12,995 schema bytes / 672 system-prompt characters, with the 299-char clock and 101-char location reminders; `npm run verify` passes. `engines.dsh` stays `>=0.3.0-rc.4` with no upper bound: 0.4.0-rc.2 keeps every surface this bundle uses (preset row, `persona.complete`, native `allow`, read-only `tool-fs`, tuned `tool-web` bounds, the compaction group and the `agent/pre-step` location listener). The installed upgrade index has no `v0.4.0-rc.1` guide directory, and its `v0.4.0-rc.2` section lists only `new-text-file-permissions` (new `write` / `apply_patch` files request mode 0644); QA mode mounts neither tool, so no runtime change is needed.
+
+### Changed
+
+- **DSH 0.4.0-rc.2 baseline across docs and figures.** Re-measured on 2026-12-30: Standard 60 tools / 54.00 KB / 11,706 chars; Q&A 16 tools / 12,995 bytes (12.69 KB) / 672 chars; clock 299 / location 101. `scripts/validate.mjs` now asserts the range accepts 0.4.0-rc.2 alongside 0.3.0-rc.4 and 0.4.0-rc.1 plus future releases, `scripts/verify-session.mjs` keeps the same budgets under the rc.2 baseline, and the README, architecture, technical and development docs, the request-size figure and the issue template now quote DSH 0.4.0-rc.2 and plugin version 2.5.0.
+
 ## [2.4.0] — 2026-12-29
 
 ### Added

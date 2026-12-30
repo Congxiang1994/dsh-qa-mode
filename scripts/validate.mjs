@@ -383,11 +383,12 @@ if (semver.validRange(nodeRange) !== null) {
     `engines.node must floor at >=22.15 (got ${nodeRange}): the verifier needs zlib.zstdDecompressSync`)
 }
 
-/* The corpus this preset was verified against: 0.4.0-rc.1 (and earlier
-   0.3.0-rc.4). The mounted tool-registry-native row relies on config.allow,
-   added in 0.3.0-rc.3, so older runtimes (and the 0.2 line) are no longer
-   claimed. There is deliberately no upper bound: DSH disables a bundle whose
-   engines.dsh rejects the running version, removing the `qa` preset while
+/* The corpus this preset was verified against: 0.4.0-rc.2 (and earlier
+   0.4.0-rc.1 and 0.3.0-rc.4). The mounted tool-registry-native row relies on
+   config.allow, added in 0.3.0-rc.3, so older runtimes (and the 0.2 line) are
+   no longer claimed. There is deliberately no upper bound: DSH disables a
+   bundle whose engines.dsh rejects the running version, removing the `qa`
+   preset while
    profiles keep `selectedDefault: qa` and making every new session fail with
    agent-preset/not-found. Keep only the technical floor so routine DSH
    upgrades do not silently disable the mode. */
@@ -395,7 +396,7 @@ if (semver.validRange(dshRange) !== null) {
   const floor = semver.minVersion(dshRange)
   check(floor !== null && semver.gte(floor, '0.3.0-rc.4'),
     `engines.dsh must floor at >=0.3.0-rc.4 (got ${dshRange})`)
-  for (const known of ['0.3.0-rc.4', '0.4.0-rc.1']) {
+  for (const known of ['0.3.0-rc.4', '0.4.0-rc.1', '0.4.0-rc.2']) {
     check(semver.satisfies(known, dshRange, { includePrerelease: true }),
       `engines.dsh must accept the verified runtime ${known} (got ${dshRange})`)
   }
@@ -403,7 +404,7 @@ if (semver.validRange(dshRange) !== null) {
     `engines.dsh must not claim runtimes without tool-registry-native.allow (got ${dshRange})`)
   /* DSH evaluates ranges with includePrerelease: true, so future prereleases
      must pass as well; an upper ceiling is what breaks on every upgrade. */
-  for (const future of ['0.4.0-rc.2', '0.4.0', '0.4.1', '0.5.0-rc.1', '1.0.0']) {
+  for (const future of ['0.4.0', '0.4.1', '0.5.0-rc.1', '0.6.0-rc.1', '1.0.0']) {
     check(semver.satisfies(future, dshRange, { includePrerelease: true }),
       `engines.dsh must accept future DSH ${future} without an upper bound (got ${dshRange})`)
   }

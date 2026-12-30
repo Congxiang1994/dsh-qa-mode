@@ -27,7 +27,7 @@
         id: qa
         name: 问答模式
         description: 联网检索问答：一次并发检索多个来源，结论先行、少工具少轮次。
-        # Roster position. DSH 0.4.0-rc.1 ships five presets with order 1
+        # Roster position. DSH 0.4.0-rc.2 ships five presets with order 1
         # (Standard), 2 (Chat), 3 (PTC), 4 (Minimal) and 5 (Creator/cordis), and
         # the registry sorts by order ascending with the id as tie-break — the
         # client renders that order unchanged. A fractional value puts Q&A

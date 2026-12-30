@@ -4,7 +4,7 @@
 
 ## Where it sits
 
-DSH 0.4.0-rc.1 ships five modes in its picker: Standard, Chat, PTC, Minimal and Creator. This plugin adds **Q&A mode**, placed after Standard and before Chat — still the second slot, not at the bottom.
+DSH 0.4.0-rc.2 ships five modes in its picker: Standard, Chat, PTC, Minimal and Creator. This plugin adds **Q&A mode**, placed after Standard and before Chat — still the second slot, not at the bottom.
 
 Position comes from the preset's `order`, sorted ascending: the shipped five take `1 / 2 / 3 / 4 / 5` (Standard 1, Chat 2, PTC 3, Minimal 4, Creator 5), and this plugin uses `1.5` to slot in second. That avoids renumbering a shipped preset, which this bundle could not do anyway.
 
@@ -22,7 +22,7 @@ Its scope is deliberately narrow: **you just want a question answered**, with no
 | `@deepseek-ai/dsh-tool-web` | `web_search` and `web_fetch`, with tightened bounds (see [Technical design](technical.en.md)) |
 | `compaction` group | `compaction-basic`, the human `/compact` command, and `tool-result-pruner` |
 
-Deliberately absent: `bash`, any shell, file writes, subagents, workflows, skills, Office, todo, goal, schedule, plan mode, AGENTS.md instruction loading, plus the `latest-reminder` and `working-directory-context` rows of DSH 0.4.0-rc.1's Chat preset (the first duplicates `time-context` and appends on every user turn; the second is irrelevant when the mode never works in the workspace).
+Deliberately absent: `bash`, any shell, file writes, subagents, workflows, skills, Office, todo, goal, schedule, plan mode, AGENTS.md instruction loading, plus the `latest-reminder` and `working-directory-context` rows of DSH 0.4.0-rc.2's Chat preset (the first duplicates `time-context` and appends on every user turn; the second is irrelevant when the mode never works in the workspace).
 
 ### Exactly two runtime contexts
 
@@ -89,7 +89,7 @@ Rules:
 
 ## Requirements
 
-- DSH `>=0.3.0-rc.4` (declared in `engines.dsh`; verified on 0.4.0-rc.1. A floor with no upper bound, so later DSH releases do not disable the bundle and break a profile whose `selectedDefault: qa` then fails new sessions with `agent-preset/not-found`. The allow-list uses `tool-registry-native.allow`, added in 0.3.0-rc.3, so the 0.2 line and 0.3.0-rc.2 or older are no longer claimed. The trade-off is that a future breaking DSH release will attempt to load the preset rather than cleanly refusing it)
+- DSH `>=0.3.0-rc.4` (declared in `engines.dsh`; verified on 0.4.0-rc.2. A floor with no upper bound, so later DSH releases do not disable the bundle and break a profile whose `selectedDefault: qa` then fails new sessions with `agent-preset/not-found`. The allow-list uses `tool-registry-native.allow`, added in 0.3.0-rc.3, so the 0.2 line and 0.3.0-rc.2 or older are no longer claimed. The trade-off is that a future breaking DSH release will attempt to load the preset rather than cleanly refusing it)
 - The host composition must mount `dsh-tool-registry-native`, `dsh-tool-web`, `dsh-tool-fs`, `dsh-persona`, `dsh-time-context`, `dsh-compaction-basic`, `dsh-command-compact` and `dsh-compaction-tool-result-pruner`
 - Every shipped Web and Desktop profile satisfies this
 

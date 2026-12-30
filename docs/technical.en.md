@@ -8,7 +8,7 @@ Every Q&A request carries the full tool schemas and system prompt, so each kilob
 
 | Measure | What it does | Effect |
 |---|---|---|
-| Complete persona | `persona.complete: true` stops inheriting the coding agent's deliverable guidance and file-reference rules | system prompt **11706 → 672** chars (measured on DSH 0.4.0-rc.1 + `dsh-free-search` 1.7.0) |
+| Complete persona | `persona.complete: true` stops inheriting the coding agent's deliverable guidance and file-reference rules | system prompt **11706 → 672** chars (measured on DSH 0.4.0-rc.2 + `dsh-free-search` 1.7.0) |
 | Concurrent search | the persona tells the model to put independent searches in one reply; `searchMaxQueries: 10` lets one call cover several sub-facts | total wait tracks the slowest leg, not their sum |
 | Tighter search | 8 sources per search, 400 chars of summary each | one search's output bounded near 3 K chars (the default is 10 x 800) |
 | Tighter fetch | `fetchMaxOutputChars: 60000`, `fetchTimeoutMs: 45000` | one page capped at ~15 K tokens instead of ~50 K |
